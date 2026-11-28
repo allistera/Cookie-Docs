@@ -421,9 +421,11 @@ Under the greeting, a card titled **Ask ChatGPT for your first automation** give
 
 **Your automations** follows. Each automation shows its name, its schedule and its next run, for example **Every day at 00:00 · Next run Sun 29 Nov, 00:00**, with three controls:
 
-- **On** switches it on or off. An automation that is off keeps its schedule and shows **Switched off**; switching it back on schedules it from that moment.
-- **Run now** runs it straight away, whether it is on or off, without changing its schedule. A toast says what the run did.
+- **On** switches it on or off. An automation that is off keeps its schedule and shows **Switched off**; switching it back on schedules it from that moment. If the change cannot be saved, the switch goes back to what the automation still is.
+- **Run now** runs it straight away, whether it is on or off, without changing its schedule. A toast says what the run did, and the task list that Tasks has open is read again, so it shows the new dates.
 - The bin deletes it, after a confirmation, together with its activity.
+
+Both times on the line are in the time zone the schedule was created in. When the person is in another zone, the line names the schedule's zone at the end, for example **· Europe/London time**.
 
 With no automations the section reads **You have no automations yet.** and links to Create Automation. If the list cannot be loaded it says so and offers **Try again**.
 
