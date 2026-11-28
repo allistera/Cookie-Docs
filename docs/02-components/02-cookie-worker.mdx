@@ -21,9 +21,9 @@ Twelve Workers serve Cookie's browser APIs on custom domains, cookie-mcp serves 
 | `cookie-web-receipts` | HTTP + email clients | authenticated receipt status plus an unauthenticated, flood-guarded tracking pixel |
 | `cookie-web-search` | HTTP | Meilisearch mail/federated search, saved mail views, and mailbox Q&A |
 | `cookie-web-send` | HTTP + service binding | immediate/scheduled Resend delivery, automatic replies, calendar invitation replies, cancellation, follow-up state, agent send confirmations, and `/send/flush` |
-| `cookie-web-tasks` | HTTP + service binding + hourly cron | AI Today, Tasks/projects/subtasks/labels/saved filters, Todoist sync, Documents, preferences, and enricher refresh |
+| `cookie-web-tasks` | HTTP + service binding + hourly cron | AI Today, Tasks/projects/subtasks/labels/saved filters, Todoist sync, Documents, preferences, and enricher refresh; the hourly cron only cleans up private objects |
 | `mail-app-ingest` | Email + 15-minute cron | inbound parse/store/forward, classification, indexing, and recovery |
-| `data-enricher` | Hourly cron + HTTP | inbox triage only |
+| `data-enricher` | HTTP | inbox triage only, started by the AI Today automation or the page's refresh |
 | `scheduled-send-flusher` | 5-minute cron | invokes `cookie-web-send` to flush due scheduled messages and automatic replies |
 
 The twelve `cookie-web-*` APIs use custom `*-api.infinitywave.online` domains and keep `workers.dev` enabled for debugging. Their shared CORS policy permits the production SPA, localhost ports, and Vercel preview deployments. Auth0 bearer verification is shared through `shared/auth-jwt.js`; the receipt pixel and bearer-protected send flush are the deliberate authentication exceptions.
@@ -415,7 +415,7 @@ Ids the caller does not own are simply absent from the read and so cannot move a
 
 ## Todoist sync (`cookie-web-tasks`)
 
-`GET/PUT/DELETE /tasks/todoist` manage one Todoist connection per user: `PUT { token }` verifies the token against Todoist's `GET /api/v1/user`, stores it AES-256-GCM encrypted under the `TODOIST_TOKEN_ENCRYPTION_KEY` secret in `todoist_connections` with the account's email and time zone, and `PUT { enabled?, syncProjects?, syncTasks? }` flips the schedule and the two mirror switches (a flag left out keeps its value). `POST /tasks/todoist/sync` runs a sync at once (four per minute per user). The Worker's hourly cron syncs every enabled connection whose local time is between 07:00 and 20:00.
+`GET/PUT/DELETE /tasks/todoist` manage one Todoist connection per user: `PUT { token }` verifies the token against Todoist's `GET /api/v1/user`, stores it AES-256-GCM encrypted under the `TODOIST_TOKEN_ENCRYPTION_KEY` secret in `todoist_connections` with the account's email and time zone, and `PUT { enabled?, syncProjects?, syncTasks? }` flips the schedule and the two mirror switches (a flag left out keeps its value). `POST /tasks/todoist/sync` runs a sync at once (four per minute per user). Every enabled connection is synced on the hour while its local time is between 07:00 and 20:00. That schedule is a [system automation](#system-automations) in `cookie-web-automations`, whose runs call `POST /tasks/todoist/sync` as the connection's owner; this Worker has no Todoist cron.
 
 A run (`src/todoistSync.js`) reads projects, sections, open tasks and recent completions (from an hour before the previous run that read tasks, or the last 30 days on a first run, but never over a window wider than 89 days, as Todoist refuses one over three months), then upserts mirrors keyed by `todoist_id` under the owner's task lock: projects under their parent (the Todoist Inbox maps to the null-project Inbox), sections as `divider` rows named after them, and tasks with inverted priority, normalised labels, due date and time in the task's or account's zone, and a repeat rule when Cookie's recurrence grammar covers it. A task in a project the run does not know goes to the Inbox, after the Inbox's own rows. A mirror Todoist has not changed is left as it is: no rewrite, no activity entry and no reindex. Mirrors Todoist no longer lists as open are completed (if in the completed list) or deleted; vanished projects are deleted when only mirrors depend on them, otherwise unlinked. Cookie-authored rows (`todoist_id IS NULL`) are never changed. With **Sync projects** off (`sync_projects`, migration `0094`) no project row is written, moved or removed and tasks are filed under the mirrored projects Cookie already holds, or the Inbox; with **Sync tasks** off (`sync_tasks`) no section or task row is touched, a vanished project holding tasks is unlinked rather than deleted, only the project list is read from Todoist, and the completion cursor (`tasks_synced_at`) stands still so completions made meanwhile are still found when tasks resume. The last run's status and counts are stored on the connection; a rejected token is recorded without a Sentry event. Without the secret the routes answer 501 and the cron is a no-op.
 
@@ -533,7 +533,7 @@ The cursor is `<sent_at>|<attachment id>` with the timestamp in microseconds, bo
 
 ## Automations (`cookie-web-automations`)
 
-An automation is a built-in job that runs for a person on a weekly schedule. The Worker stores automations, runs them and keeps a record of each run.
+An automation is a built-in job that runs for a person on a schedule. The Worker stores automations, runs them and keeps a record of each run.
 
 | Route | What it does |
 | --- | --- |
@@ -544,15 +544,18 @@ An automation is a built-in job that runs for a person on a weekly schedule. The
 | `POST /automations/run` | Runs `{ id }` now and answers with the run once it has finished |
 | `GET /automation-runs` | The caller's latest 30 runs, newest first |
 
-`handler` names a job in `src/handlers.js`. A job is fixed code with no model call, and it answers with one sentence saying what the run did, which is stored as the run's summary. `trigger` is `{ "type": "schedule", "time": "HH:MM", "days": [...], "timeZone": "<IANA zone>" }`: a wall-clock time on chosen days of the week in the person's zone, so it stays at the same local time when the clocks change.
+`handler` names a job in `src/handlers.js`. A job is fixed code with no model call, and it answers with one sentence saying what the run did, which is stored as the run's summary. `trigger` has one of two shapes, both on chosen days of the week in a named time zone, so a time stays at the same local time when the clocks change:
 
-There is one job so far, `reschedule_overdue`. It moves every open task whose due date has passed to today in the trigger's time zone. Only the date changes: a repeating task keeps its schedule and a timed task keeps its time. Three rules apply:
+- `{ "type": "schedule", "time": "HH:MM", "days": [...], "timeZone": "<IANA zone>" }` runs once a day at that time.
+- `{ "type": "interval", "intervalHours": 2, "startHour": 9, "endHour": 19, "days": [...], "timeZone": "..." }` runs on the hour, every `intervalHours` (1, 2, 3, 4, 6 or 12) from `startHour` up to and including `endHour`.
+
+There are three jobs. `reschedule_overdue` is the one a person sets up themselves; the other two are [system automations](#system-automations). It moves every open task whose due date has passed to today in the trigger's time zone. Only the date changes: a repeating task keeps its schedule and a timed task keeps its time. Three rules apply:
 
 - **Todoist tasks are skipped.** While a Todoist connection syncs tasks, a mirrored task's date comes from Todoist, and Cookie does not send dates back, so the next sync would undo the move. The run's summary says how many were left. They are left out before the run's limit is applied, so a backlog of them never holds the other tasks up.
 - **One run moves at most 100 tasks,** oldest first. The rest move on the following runs.
 - **A newer edit wins.** Each move carries the due date the run read (`ifDueDate`) and `ifOpen`. `PATCH /task-items` answers `409` when the task has since been given another date or completed, and the run leaves it as the person left it.
 
-Two clock changes a year need a rule of their own. A time the clocks skip runs at the instant they jump: 02:30 on a night that goes from 02:00 straight to 03:00 runs at 03:00. A time that happens twice, when the clocks go back, runs once, at the first of the two.
+Two clock changes a year need a rule of their own. A time the clocks skip runs at the instant they jump: 02:30 on a night that goes from 02:00 straight to 03:00 runs at 03:00. A time that happens twice, when the clocks go back, runs once, at the first of the two. For an interval that means a repeated hour runs once and a skipped hour does not run.
 
 `PATCH /automations` changes only the fields it is given, with the row locked while it is read and written. The next run is worked out again only when the schedule changes or the automation is switched back on, so a rename never moves it. `POST /automations` counts and inserts under a per-account lock, so the limit of 20 holds when two saves arrive together.
 
@@ -571,18 +574,43 @@ Because the schedule moves on before the job starts, a scheduled time runs at mo
 
 A job changes Cookie's data as the automation's owner through the owning Worker's `Internal` service-binding entrypoint, the same one `cookie-mcp` uses, and not with SQL of its own. A task moved by a run therefore goes through `PATCH /task-items`, with its validation, search indexing and activity log. `cookie-web-tasks` is the only Worker bound so far.
 
+### System automations
+
+Two jobs are ones Cookie schedules for the person itself. Each used to have a cron of its own; each is now an automation row marked `system` (migration `0121`), run by the same tick and recorded in the same run log.
+
+| Job | Who has one | Schedule comes from | A run calls |
+| --- | --- | --- | --- |
+| `todoist_sync` | Each Todoist connection | Hourly, 07:00 to 20:00 in the connection's time zone, while its `enabled` flag is on | `POST /tasks/todoist/sync` |
+| `ai_today` | The `OWNER_EMAIL` mailbox only | `users.prefs.enrichmentSettings.schedule`: days, hours, interval and its on switch | `POST /tasks/refresh?scheduled=1` |
+
+Settings stays the one place either schedule is changed. `src/systemAutomations.js` makes the rows agree with those settings: it adds a row that is missing, rewrites one whose schedule or switch has changed, and removes one whose setting is gone, which is what disconnecting Todoist does. It runs at the start of every tick, and for one person whenever they list their automations. A change in Settings therefore shows on the Dashboard at once and takes effect within five minutes.
+
+What differs from a person's own automation:
+
+- **Listed and runnable, not editable.** `POST /automations/run` works; `POST`, `PATCH` and `DELETE /automations` answer `409`.
+- **Not counted** towards the limit of 20.
+- **Same run as the manual one.** A scheduled Todoist run is the same request as **Sync now**, so it sends Cookie's completions to Todoist first and records its result on the connection too.
+- **`scheduled=1` on the AI Today run** keeps a news round-up already built that UK day. The page's own refresh still rebuilds it.
+
+Two things keep hourly jobs from swamping the run log: `GET /automation-runs` returns at most five runs per automation, and each tick deletes runs older than 30 days.
+
+One loss to know about: a Todoist outage during a scheduled run used to be reported to Sentry. It is now a failed run in the log with Todoist's status in its summary. Failures the Worker cannot explain are still reported.
+
 ### Rollout
 
-1. Merge the Cookie-Worker change. The Migrate Database workflow applies `0120`.
-2. Deploy `cookie-web-tasks`, which has to know `ifDueDate` and `ifOpen`. An older one ignores them and would let a run overwrite a newer edit.
-3. Deploy `cookie-web-automations` with the Deploy workflow. The first deploy creates `automations-api.infinitywave.online`. The Worker needs no secret beyond `SENTRY_DSN`.
-4. Merge the Cookie-Web change.
+1. Merge the Cookie-Worker change. The Migrate Database workflow applies the migrations.
+2. Deploy `data-enricher`, which loses its cron and learns `scheduled=1`.
+3. Deploy `cookie-web-tasks`, which loses its Todoist cron, passes `scheduled=1` on, and knows `ifDueDate` and `ifOpen`. An older one ignores those two and would let a run overwrite a newer edit.
+4. Deploy `cookie-web-automations`, which then schedules both jobs. Its `OWNER_EMAIL` variable must match the other two Workers'; it needs no secret beyond `SENTRY_DSN`.
+5. Merge the Cookie-Web change.
+
+Between steps 2 and 4 neither job is scheduled, which is a gap of a few minutes.
 
 ## data-enricher
 
 `data-enricher` runs inbox triage only: Reply Needed / Review rows and Noise counts for the last 24 hours of Inbox mail plus mail marked done in that time, stored as `daily_digest` summaries. An hourly UTC cron checks the owner's saved Europe/London schedule (default every day, 09:00–19:00 inclusive). The saved model defaults to `gpt-6-luna`.
 
-Authenticated `POST /run`, `POST /run?phase=today`, and the legacy `POST /run?phase=digest` all run the same triage phase. Manual refresh bypasses the schedule gate. `cookie-web-tasks` continues to call the `today` alias, so existing clients need no migration.
+Authenticated `POST /run`, `POST /run?phase=today`, and the legacy `POST /run?phase=digest` all run the same triage phase. The Worker has no cron and judges no schedule: the [AI Today automation](#system-automations) decides when a run starts and sends `scheduled=1` with it. `cookie-web-tasks` continues to call the `today` alias, so existing clients need no migration.
 
 News fetching, news ranking, and per-email task extraction are disabled. Existing `daily_news` snapshots and extracted email tasks remain stored and readable through `GET /tasks`; no news job is scheduled. This worker does not require GitHub or Product Hunt credentials. Incoming-message classification in `mail-app-ingest` remains a separate pipeline.
 
