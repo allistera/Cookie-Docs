@@ -544,7 +544,7 @@ An automation is a built-in job that runs for a person on a schedule. The Worker
 | `POST /automations/run` | Runs `{ id }` now and answers with the run once it has finished |
 | `GET /automation-runs` | The caller's latest 30 runs, newest first |
 
-`handler` names a job in `src/handlers.js`. A job is fixed code with no model call, and it answers with one sentence saying what the run did, which is stored as the run's summary. `trigger` has one of two shapes, both on chosen days of the week in a named time zone, so a time stays at the same local time when the clocks change:
+`handler` names a job in `src/handlers.js`. A job is fixed code, not an agent: it makes no model call of its own, though the AI Today job asks `data-enricher` for a rebuild that does. It answers with one sentence saying what the run did, which is stored as the run's summary. `trigger` has one of two shapes, both on chosen days of the week in a named time zone, so a time stays at the same local time when the clocks change:
 
 - `{ "type": "schedule", "time": "HH:MM", "days": [...], "timeZone": "<IANA zone>" }` runs once a day at that time.
 - `{ "type": "interval", "intervalHours": 2, "startHour": 9, "endHour": 19, "days": [...], "timeZone": "..." }` runs on the hour, every `intervalHours` (1, 2, 3, 4, 6 or 12) from `startHour` up to and including `endHour`.
