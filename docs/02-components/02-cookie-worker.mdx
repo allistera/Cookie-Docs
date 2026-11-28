@@ -1,17 +1,18 @@
 ---
 title: Cookie-Worker
-description: Fifteen independently deployable Cloudflare Workers — eleven browser/API services, the cookie-mcp server, and three background processors.
+description: Sixteen independently deployable Cloudflare Workers — twelve browser/API services, the cookie-mcp server, and three background processors.
 ---
 
 Cookie-Worker hosts thirteen independently deployable Cloudflare Workers. A directory under `workers/<name>/` becomes a discoverable Worker capsule by containing a matching `wrangler.jsonc`; root tooling finds it for type generation, checks, dry-runs, and deployment. Shared modules live under `shared/` only when multiple Workers need them.
 
 ## Worker inventory
 
-Eleven Workers serve Cookie's browser APIs on custom domains, cookie-mcp serves the MCP connector, and three run from email or scheduled triggers.
+Twelve Workers serve Cookie's browser APIs on custom domains, cookie-mcp serves the MCP connector, and three run from email or scheduled triggers.
 
 | Worker | Trigger | Purpose |
 | --- | --- | --- |
 | `cookie-web-ai` | HTTP | `POST /compose` and `/summarize` on a shared durable AI quota; `POST /compose-suggest` (the composer's [writing suggestions](/ai-features#writing-suggestions)) on a quota of its own |
+| `cookie-web-automations` | HTTP + 5-minute cron | `/automations`, `/automations/run` and `/automation-runs`: a person's [automations](#automations-cookie-web-automations), the cron that runs the ones that have come due, and the record of each run |
 | `cookie-web-calendar` | HTTP | `/calendar-events`, `/calendars`, and `POST /calendar-availability`, including recurrence, ICS sync (listing the calendars also refreshes, in the background, the two stalest subscriptions last synced more than 12 hours ago), fresh availability reads, and natural-language event drafts |
 | `cookie-web-emails` | HTTP | keyset-paginated `/emails` lists, `/emails/state` bootstrap, composer preferences, and out-of-office settings |
 | `cookie-web-labels` | HTTP | label and label-rule CRUD |
@@ -25,7 +26,7 @@ Eleven Workers serve Cookie's browser APIs on custom domains, cookie-mcp serves 
 | `data-enricher` | Hourly cron + HTTP | inbox triage only |
 | `scheduled-send-flusher` | 5-minute cron | invokes `cookie-web-send` to flush due scheduled messages and automatic replies |
 
-The eleven `cookie-web-*` APIs use custom `*-api.infinitywave.online` domains and keep `workers.dev` enabled for debugging. Their shared CORS policy permits the production SPA, localhost ports, and Vercel preview deployments. Auth0 bearer verification is shared through `shared/auth-jwt.js`; the receipt pixel and bearer-protected send flush are the deliberate authentication exceptions.
+The twelve `cookie-web-*` APIs use custom `*-api.infinitywave.online` domains and keep `workers.dev` enabled for debugging. Their shared CORS policy permits the production SPA, localhost ports, and Vercel preview deployments. Auth0 bearer verification is shared through `shared/auth-jwt.js`; the receipt pixel and bearer-protected send flush are the deliberate authentication exceptions.
 
 ## Composer preferences API
 
@@ -529,6 +530,44 @@ Nothing is stored for the library. A sent message keeps its files in `attachment
 `embedded` is read from the mail rather than recorded at delivery: an image on a message whose HTML shows a `cid:` picture (`src="cid:…"` or `url(cid:…)`). Ingest does not keep which parts were inline, so every image of such a message is treated as part of its body, including a photo attached to an email that also has a logo in its signature; `embedded=1` lists them all. The body is only examined for image attachments. On the production mailbox (about 570 attachments) the read takes about 40 ms.
 
 The cursor is `<sent_at>|<attachment id>` with the timestamp in microseconds, bound as text so that postgres.js does not round it to milliseconds and skip or repeat a row.
+
+## Automations (`cookie-web-automations`)
+
+An automation is a built-in job that runs for a person on a weekly schedule. The Worker stores automations, runs them and keeps a record of each run.
+
+| Route | What it does |
+| --- | --- |
+| `GET /automations` | The caller's automations |
+| `POST /automations` | Creates one from `{ handler, trigger, name? }`; an account can have 20 |
+| `PATCH /automations` | Changes `name`, `enabled` or `trigger` of `{ id }` |
+| `DELETE /automations` | Deletes `{ id }` and its runs |
+| `POST /automations/run` | Runs `{ id }` now and answers with the run once it has finished |
+| `GET /automation-runs` | The caller's latest 30 runs, newest first |
+
+`handler` names a job in `src/handlers.js`. A job is fixed code with no model call, and it answers with one sentence saying what the run did, which is stored as the run's summary. `trigger` is `{ "type": "schedule", "time": "HH:MM", "days": [...], "timeZone": "<IANA zone>" }`: a wall-clock time on chosen days of the week in the person's zone, so it stays at the same local time when the clocks change.
+
+There is one job so far, `reschedule_overdue`. It moves every open task whose due date has passed to today in the trigger's time zone. Only the date changes: a repeating task keeps its schedule and a timed task keeps its time. Two limits apply:
+
+- **Todoist tasks are skipped.** While a Todoist connection syncs tasks, a mirrored task's date comes from Todoist, and Cookie does not send dates back, so the next sync would undo the move. The run's summary says how many were left.
+- **One run moves at most 100 tasks.** The rest move on the following runs.
+
+### How a run happens
+
+The cron fires every five minutes, so a scheduled time is kept to within five minutes.
+
+1. The tick marks any run still `running` after 15 minutes as failed. That is a run whose invocation died.
+2. In one transaction it claims up to ten automations whose `next_run_at` has passed, moves each `next_run_at` on to the schedule's next time and writes each run as `running`.
+3. After that transaction commits, it runs each job and records `succeeded` or `failed` with the summary.
+
+Because the schedule moves on before the job starts, a scheduled time runs at most once. A run that fails is not retried; the next scheduled time runs as usual. A stored schedule the Worker cannot read switches its automation off. `POST /automations/run` records a `manual` run and leaves the schedule alone, and it works on an automation that is switched off.
+
+A job changes Cookie's data as the automation's owner through the owning Worker's `Internal` service-binding entrypoint, the same one `cookie-mcp` uses, and not with SQL of its own. A task moved by a run therefore goes through `PATCH /task-items`, with its validation, search indexing and activity log. `cookie-web-tasks` is the only Worker bound so far.
+
+### Rollout
+
+1. Merge the Cookie-Worker change. The Migrate Database workflow applies `0120`.
+2. Deploy `cookie-web-automations` with the Deploy workflow. The first deploy creates `automations-api.infinitywave.online`. The Worker needs no secret beyond `SENTRY_DSN`.
+3. Merge the Cookie-Web change.
 
 ## data-enricher
 
