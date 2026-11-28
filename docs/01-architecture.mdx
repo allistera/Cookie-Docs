@@ -53,7 +53,7 @@ same Supabase database.
 | Static SPA + health check | **Vercel** | `mail.infinitywave.online` — the Vue app and `/api/health`, which a Sentry uptime monitor polls |
 | Private Blob storage | **Vercel** | Attachment bytes written by `mail-app-ingest` |
 | `cookie-web-ai` | **Cloudflare** | `ai-api.infinitywave.online` — compose and thread summaries |
-| `cookie-web-automations` | **Cloudflare** | `automations-api.infinitywave.online` — the Automations app's API and the five-minute cron that runs scheduled automations |
+| `cookie-web-automations` | **Cloudflare** | `automations-api.infinitywave.online` — the Automations app's API and the five-minute cron that runs scheduled automations, including the Todoist sync and the AI Today refresh |
 | `cookie-web-calendar` | **Cloudflare** | `calendar-api.infinitywave.online` — calendars, events, ICS sync, and natural-language event drafts |
 | `cookie-web-emails` | **Cloudflare** | `emails-api.infinitywave.online` — mailbox lists and lightweight app state |
 | `cookie-web-labels` | **Cloudflare** | `labels-api.infinitywave.online` — labels and label rules |
@@ -64,7 +64,7 @@ same Supabase database.
 | `cookie-web-send` | **Cloudflare** | `send-api.infinitywave.online` — outbound/scheduled delivery; called directly by Cookie-Web and Cookie-iOS, and by the flusher service binding |
 | `cookie-web-tasks` | **Cloudflare** | `tasks-api.infinitywave.online` — AI Today, Tasks, projects, and Documents |
 | `mail-app-ingest` | **Cloudflare** | Email Worker on inbound mail (+ a 15-minute recovery cron) |
-| `data-enricher` | **Cloudflare** | Hourly cron gated by the saved Europe/London schedule, plus on-demand `POST /run` |
+| `data-enricher` | **Cloudflare** | On-demand `POST /run` only; its saved Europe/London schedule is run by `cookie-web-automations` |
 | `scheduled-send-flusher` | **Cloudflare** | Cron every 15 minutes, safety net behind the `ScheduledSendClock` alarm |
 | Cookie-Agents API + database | **Render** | Separate Gmail/Todoist collector; not connected to the mail-app schema |
 
@@ -178,7 +178,9 @@ Cloudflare cron triggers drive the work that has no human waiting on a response.
 
 ```mermaid
 flowchart TB
-    Inputs["Hourly cron + saved UK schedule"] --> Enricher["data-enricher"]
+    Tick["5-minute cron"] --> Automations["cookie-web-automations<br/>AI Today automation, saved UK schedule"]
+    Automations --> Tasks["cookie-web-tasks<br/>POST /tasks/refresh"]
+    Tasks --> Enricher["data-enricher"]
     Enricher --> Outputs["OpenAI inbox triage<br/>+ Supabase results"]
 ```
 
@@ -194,7 +196,7 @@ flowchart TB
     API --> Resend[["Resend"]]
 ```
 
-- **`data-enricher`** runs inbox triage only, using an hourly cron gated by the owner-configured Europe/London schedule (default daily, 09:00–19:00 inclusive), plus on-demand `POST /run`. It triages the last 24 hours of Inbox mail, plus mail marked done in that time, and stores the result in Postgres for AI Today through `cookie-web-tasks`. News generation and per-email task extraction are disabled; existing stored results remain readable.
+- **`data-enricher`** runs inbox triage only. It has no cron of its own: the owner-configured Europe/London schedule (default daily, 09:00–19:00 inclusive) is the AI Today automation in `cookie-web-automations`, whose runs reach it through `cookie-web-tasks`, beside on-demand `POST /run`. It triages the last 24 hours of Inbox mail, plus mail marked done in that time, and stores the result in Postgres for AI Today through `cookie-web-tasks`. News generation and per-email task extraction are disabled; existing stored results remain readable.
 - **On-time delivery** is the `ScheduledSendClock` Durable Object inside `cookie-web-send`: queuing a send arms its single alarm for the earliest pending time, and when it fires the same claim-and-deliver code the flush route uses runs, then re-arms from the next pending send.
 - **`scheduled-send-flusher`** is the safety net behind that alarm. It runs every 15 minutes and calls `POST /send/flush` on `cookie-web-send` over a Cloudflare service binding, which picks up retries, expired leases and anything a lost alarm missed, and runs the housekeeping sweeps. It owns no mail-sending logic itself — `cookie-web-send` claims the due rows and calls Resend.
 
