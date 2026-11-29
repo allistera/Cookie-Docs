@@ -603,6 +603,25 @@ What differs from a person's own automation:
 
 Two things keep hourly jobs from swamping the run log: `GET /automation-runs` returns at most five runs per automation, and each tick deletes runs older than 30 days.
 
+### MCP connections
+
+The Worker also holds a person's connections to third-party MCP servers, shown under Automations, [Connections](/components/cookie-web#connection-details). The servers are a fixed directory in `src/mcpServers.js` (Todoist, `https://ai.todoist.net/mcp`); the browser names a server by id and never supplies an address.
+
+| Route | What it does |
+| --- | --- |
+| `GET /mcp-connections?server=<id>` | How the server is signed in to (`oauth`, `token` or `none`), whether the caller is connected, and the tools it offers, each with its read-only hint |
+| `POST /mcp-connections/oauth/start` `{ server }` | Registers Cookie with the server's authorization server and answers with the address to sign in at; ten starts per ten minutes per user |
+| `POST /mcp-connections/oauth/finish` `{ state, code }` | Trades the code the sign-in came back with for tokens |
+| `PUT /mcp-connections` `{ server, token }` | Connects with a pasted token, checked by listing the server's tools |
+| `DELETE /mcp-connections` `{ server }` | Forgets the connection; the server is not told |
+
+- **Sign-in is discovered, not configured.** An unauthenticated `initialize` that is answered needs no sign-in. A `401` leads to the server's protected resource metadata (RFC 9728) and its authorization server's metadata (RFC 8414). When that names authorization, token and registration endpoints and offers S256, the sign-in is OAuth: dynamic client registration (RFC 7591) as a public client, then the authorization code flow with PKCE and the `resource` parameter. Anything less falls back to a pasted token.
+- **A code is only traded for the account that started the sign-in.** The sign-in comes back to Cookie-Web, which posts the code and state as the signed-in person; the state is matched against that person's own rows. A started sign-in is good for ten minutes and one callback.
+- **Nothing Cookie holds reaches the browser.** Tokens, the registered client and a pending sign-in's PKCE verifier are JSON encrypted with AES-256-GCM under the `MCP_TOKEN_ENCRYPTION_KEY` secret in `mcp_connections`. Without the secret the sign-in routes answer `503` and the rest of the Worker works.
+- **An expired token is refreshed once.** An OAuth access token that has run out, or that the server turns away, is refreshed before the page is told to connect again.
+- **Outbound requests are guarded.** Every request to a server or to an endpoint it publishes goes through `shared/safe-https.js`: public https hosts only, no redirects followed, capped reads.
+- **Runs do not use connections yet.** The routes connect an account and list what the server offers; an automation's model is still given Cookie's own tools only.
+
 ### Rollout
 
 1. Merge the Cookie-Worker change. The Migrate Database workflow applies the migrations.
