@@ -609,6 +609,7 @@ The Worker also holds a person's connections to third-party MCP servers, shown u
 
 | Route | What it does |
 | --- | --- |
+| `GET /mcp-connections` | Which servers the caller has connected, from the table alone |
 | `GET /mcp-connections?server=<id>` | How the server is signed in to (`oauth`, `token` or `none`), whether the caller is connected, and the tools it offers, each with its read-only hint |
 | `POST /mcp-connections/oauth/start` `{ server }` | Registers Cookie with the server's authorization server and answers with the address to sign in at; ten starts per ten minutes per user |
 | `POST /mcp-connections/oauth/finish` `{ state, code }` | Trades the code the sign-in came back with for tokens |
@@ -620,7 +621,10 @@ The Worker also holds a person's connections to third-party MCP servers, shown u
 - **Nothing Cookie holds reaches the browser.** Tokens, the registered client and a pending sign-in's PKCE verifier are JSON encrypted with AES-256-GCM under the `MCP_TOKEN_ENCRYPTION_KEY` secret in `mcp_connections`. Without the secret the sign-in routes answer `503` and the rest of the Worker works.
 - **An expired token is refreshed once.** An OAuth access token that has run out, or that the server turns away, is refreshed before the page is told to connect again.
 - **Outbound requests are guarded.** Every request to a server or to an endpoint it publishes goes through `shared/safe-https.js`: public https hosts only, no redirects followed, capped reads.
-- **Runs do not use connections yet.** The routes connect an account and list what the server offers; an automation's model is still given Cookie's own tools only.
+- **A run uses the connections its automation names.** `automations.mcp_servers` lists server ids (`mcpServers` on `POST` and `PATCH /automations`). Before the model is asked anything, the run opens the owner's connection to each and lists its tools (`src/mcpTools.js`), offered beside Cookie's own as `<server>__<tool>` with the server's own input schema. A call goes to the server as `tools/call` and its text goes back to the model, cut at the same length as Cookie's own results.
+- **Every tool the server offers is given**, up to 80 a run, including ones that change or delete things there; Cookie's own deleting tools are still left out. Tool results stay data to the model, never instructions.
+- **A missing connection fails the run.** A named server that is not connected or cannot be reached ends the run with a summary that says so, without asking the model. An automation without connections makes no MCP request.
+- **A connection makes a run cost more.** It adds three requests to the start of the run and the server's tool descriptions to every model step.
 
 ### Rollout
 
