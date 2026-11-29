@@ -59,7 +59,7 @@ Every route requires Auth0 authentication, enforced by both the `App.vue` render
 | `/documents/file/:fileId` | `DocumentsView` | Inline preview of an uploaded image or PDF, with download |
 | `/search` | `SearchResultsView` | Unified mail, documents, and tasks results; saved mail views use mail-only keyword search |
 | `/tasks` | `TasksView` | Today/Inbox/project task lists, nested projects, detail panel, and subtasks |
-| `/automations/:section?` | `AutomationsView` | Automations: Cookie Assistant as a full-page chat, a Connections guide for MCP clients, a Templates gallery of ideas, a Dashboard with the person's automations and their recent activity, and Create Automation, which sets one up |
+| `/automations/:section?` | `AutomationsView` | Automations: Cookie Assistant as a full-page chat, a Connections guide for MCP clients, a Templates gallery of ideas, a Dashboard with the person's automations and their recent activity, and one form that serves Create Automation and each automation's settings |
 | `/settings/:section?` | `SettingsView` | Account, labels/rules, personalisation, calendars, and integration settings |
 
 ## API ownership
@@ -390,7 +390,7 @@ The sidebar is `src/components/TasksRail.vue`, loaded as its own chunk, with its
 
 Automations is the fifth Cookie app, opened from the app switcher in the header or with **Go to Automations** in the command palette. Its sidebar starts with a **Create Automation** button, in the place Compose has in Email and Add Task has in Tasks, followed by **Dashboard**, **Connections**, **Templates** and **Chat**.
 
-One automation can be set up so far, **Reschedule Overdue Tasks to Today**. Automations are stored and run by the [`cookie-web-automations` Worker](/components/cookie-worker#automations-cookie-web-automations), on its schedule, whether or not Cookie is open.
+An automation is a name, an **AI Task** and a cron schedule. On every run Cookie's AI carries out the AI Task with the person's tasks, and it can also sync Todoist and rebuild AI Today. Automations are stored and run by the [`cookie-web-automations` Worker](/components/cookie-worker#automations-cookie-web-automations), on their schedules, whether or not Cookie is open.
 
 | Sidebar item | Path |
 | --- | --- |
@@ -400,18 +400,21 @@ One automation can be set up so far, **Reschedule Overdue Tasks to Today**. Auto
 | Templates | `/automations/templates` |
 | Chat | `/automations/chat` |
 
-Any other path under `/automations` shows Dashboard. The sidebar can be resized like the others; the calendar and tasks sidebars on the right are not offered here. The pages are listed in `src/lib/automations.js`, which `AutomationsSidebar.vue` and `AutomationsView.vue` both read.
+An automation's settings open from its **Settings** link on Dashboard, at `/automations/job?id=<id>`. Any other path under `/automations` shows Dashboard. The sidebar can be resized like the others; the calendar and tasks sidebars on the right are not offered here. The pages are listed in `src/lib/automations.js`, which `AutomationsSidebar.vue` and `AutomationsView.vue` both read.
 
-### Create Automation
+### Create Automation and Automation settings
 
-**Create Automation** sets up an automation in two steps on one page.
+**Create Automation** and an automation's settings are the same form, asking for three things:
 
-1. **What to automate** lists the automations Cookie can run. There is one, **Reschedule Overdue Tasks to Today**: it moves every overdue task to today, keeps repeating schedules and times as they are, and does not move tasks synced from Todoist. A line under it says the other ideas in Templates are not available yet.
-2. **When to run it** takes a time and the days of the week, every day to begin with. A line underneath reads the schedule back, for example **Weekdays at 06:30, Europe/London time.**
+- **Name**, up to 120 characters.
+- **AI Task**, up to 2,000 characters: what the automation should do, in the person's own words. The hint under it reads **Cookie’s AI carries this out on every run using your tasks, and can sync Todoist and rebuild AI Today.**
+- **Schedule (cron)**, five fields: minute, hour, day of month, month and day of week. The minute is a single number, so an automation runs at most once an hour. A new automation starts at `0 9 * * *`. A line underneath reads the schedule back, for example **Every hour from 07:00 to 20:00, every day, Europe/London time.**, or quotes the expression when it is not a shape it can put into words. A schedule without five fields, or with a minute that is not one number from 0 to 59, is named as a problem there before anything is sent; anything else wrong with it comes back from the Worker.
 
-**Create automation** saves it, switched on, and opens Dashboard. The button stays off until the schedule has a time and at least one day. The schedule keeps time in the time zone the browser was in when the automation was created.
+On Create Automation, **Create automation** saves it, switched on, and opens Dashboard. The button stays off until the automation has a name and an AI Task and the schedule passes those two checks. A new schedule keeps time in the time zone the browser is in. Opened from a Templates card, the form starts filled in from that template and says so.
 
-The page is `AutomationsCreate.vue`, loaded by `AutomationsView.vue`. The automations it offers and the schedule helpers are in `src/lib/automationJobs.js`; the requests go through `src/stores/automations.js`.
+The settings page is headed **Automation settings**. It shows the next run in the schedule's own time zone, or **Switched off. Switch it on from the Dashboard.**, and, for one of Cookie's own automations, that it can be switched off on the Dashboard but not deleted. **Save** sends only the fields that changed, stays off until something has, and opens Dashboard. A saved schedule keeps the time zone it was saved with. An id that is not one of the person's automations shows **Automation not found**.
+
+The form is `AutomationsForm.vue`, loaded by `AutomationsView.vue` for both pages. The starting points a template can fill in and the schedule helpers are in `src/lib/automationJobs.js`; the requests go through `src/stores/automations.js`.
 
 ### Dashboard
 
@@ -419,19 +422,20 @@ The page is `AutomationsCreate.vue`, loaded by `AutomationsView.vue`. The automa
 
 Under the greeting, a card titled **Ask ChatGPT for your first automation** gives an example request. The whole card is a link: **Open ChatGPT** opens chatgpt.com in a new tab with the example already in its box, unsent. ChatGPT is not connected to Cookie's MCP server, so this starts a conversation and creates nothing in Cookie; the clients that can act on Cookie are the ones on [Connections](#connections).
 
-**Your automations** follows. Each automation shows its name, its schedule and its next run, for example **Every day at 00:00 · Next run Sun 29 Nov, 00:00**, with three controls:
+**Your automations** follows. Each automation shows its name, its schedule and its next run, for example **Every day at 00:00 · Next run Sun 29 Nov, 00:00**, with four controls:
 
 - **On** switches it on or off. An automation that is off keeps its schedule and shows **Switched off**; switching it back on schedules it from that moment. If the change cannot be saved, the switch goes back to what the automation still is.
+- **Settings** opens its [settings](#create-automation-and-automation-settings) at `/automations/job?id=<id>`, to change its name, AI Task or schedule.
 - **Run now** runs it straight away, whether it is on or off, without changing its schedule. A toast says what the run did, and the task list that Tasks has open is read again, so it shows the new dates.
-- The bin deletes it, after a confirmation, together with its activity.
+- The bin deletes it, after a confirmation, together with its activity. Cookie's own automations have no bin.
 
-Two automations are Cookie's own and are listed after the person's: **Todoist Sync**, once a Todoist account is connected, and **AI Today Refresh**, for the mailbox owner. Their schedules read as an interval, for example **Every hour from 07:00 to 20:00, every day**. Each has **Run now**, and in place of the switch and the bin a **Change in Settings** link, because its schedule is set there: Settings, Todoist (**Sync every hour**) and Settings, AI Today. Switching one off there shows it here as **Switched off**. With none of the person's own automations the section still reads **You have no automations yet.** above them.
+Two automations are Cookie's own and are listed after the person's: **Todoist Sync**, once a Todoist account is connected, and **AI Today Refresh**, for the mailbox owner. They start with a default AI Task and schedule, for example **Every hour from 07:00 to 20:00, every day**, and are then switched, run and changed here like any other; only the bin is missing, because Cookie would add a deleted one back. With none of the person's own automations the section still reads **You have no automations yet.** above them.
 
 Both times on the line are in the time zone the schedule was created in. When the person is in another zone, the line names the schedule's zone at the end, for example **· Europe/London time**.
 
 With no automations the section reads **You have no automations yet.** and links to Create Automation. If the list cannot be loaded it says so and offers **Try again**.
 
-**Recent activity** lists the latest 30 runs, newest first: the automation's name, one sentence saying what the run did (for example **Moved 2 overdue tasks to today.**) and when it started. A failed run is marked **Failed.** in red. Before anything has run it reads **No automation runs yet.**, over a faded placeholder of the list. The page is `AutomationsDashboard.vue`, loaded by `AutomationsView.vue`; it reads both lists from `cookie-web-automations` each time it is opened.
+**Recent activity** lists the latest 30 runs, newest first: the automation's name, the model's one or two sentence summary of what the run did and when it started. The dot beside a run is green for one that succeeded, red for one that failed and grey while it is running, when the line reads **Running...**. A failed run is also marked **Failed.** in red. Before anything has run it reads **No automation runs yet.**, over a faded placeholder of the list. The page is `AutomationsDashboard.vue`, loaded by `AutomationsView.vue`; it reads both lists from `cookie-web-automations` each time it is opened.
 
 ### Connections
 
@@ -453,7 +457,7 @@ Settings used to have an **MCP clients** section with the same instructions and 
 
 Search narrows every group as you type: an idea stays when its title or description holds every word typed, a group left with none is dropped, and the page says so when nothing matches.
 
-The ideas are hard-coded in `src/lib/automationTemplates.js`. A card, the questions button and the prompt box (once something is typed) all lead to **Create Automation**. Only **Reschedule Overdue Tasks to Today** can be set up there, and its card opens the page on that automation; the other ideas are not available yet. The page is `AutomationsTemplates.vue`, loaded by `AutomationsView.vue`; it calls no API.
+The ideas are hard-coded in `src/lib/automationTemplates.js`. A card, the questions button and the prompt box (once something is typed) all lead to **Create Automation**, where any idea can be written as an AI Task. The **Reschedule Overdue Tasks to Today** card opens the form filled in with its name, the AI Task **Move every overdue task to today.** and the schedule `0 0 * * *`; the other cards open it empty. The page is `AutomationsTemplates.vue`, loaded by `AutomationsView.vue`; it calls no API.
 
 ### Chat
 
@@ -557,7 +561,7 @@ Several tasks can be edited at once. Shift-click a task (or press Shift+Enter or
 
 Each task carries a discussion thread, shown on the **Comments** tab of the task panel with its count. Entries read oldest first and hold text, one attached file, or both: write in the composer at the foot (Enter sends, Shift+Enter makes a newline), choose a file with the attach button (any type up to 25 MB; the chosen file shows as a chip that can be removed before sending), add an emoji from the picker, and press the send button. Each entry shows the author's avatar, name and time and is marked "(edited)" once changed. On your own entries, hover for **Edit** (in place; Enter saves, Escape cancels) and **Delete** (asks first); an entry that keeps its text can also have its attachment removed from the chip's close button, while an entry that is only its attachment is deleted whole. Clicking an attachment opens images and PDFs in a new tab and downloads anything else. Threads come from `cookie-web-tasks`'s `/task-comments` routes and stay loaded while the Tasks app is open, so reopening a task does not refetch; a deleted task takes its thread with it.
 
-Settings > Tasks > Todoist mirrors a Todoist account into Tasks. Paste the Todoist API token (Todoist: Settings > Integrations > Developer); `cookie-web-tasks` checks it with Todoist, stores it encrypted and shows only its last four characters. Todoist stays the source of truth: its projects become projects (the Todoist Inbox is Cookie's Inbox), its sections become dividers, and its open tasks arrive with their sub-tasks, labels, priority, due date and time, and repeat rule when Cookie can phrase it. The sync runs on the hour from 07:00 to 20:00 in the Todoist account's time zone while **Sync every hour** is on, and **Sync now** runs it at once and refreshes the Tasks view. The hourly sync is also listed as **Todoist Sync** on the Automations Dashboard, with its next run and what each run did. **Sync projects** and **Sync tasks** choose what a run mirrors: with projects off, the projects already here stay as they are and incoming tasks are filed into them, or into the Inbox when their project is not here; with tasks off, the tasks already here are left alone. A task whose Todoist project is unknown here always lands in the Inbox. The page shows the last run's time, counts (projects, sections, open tasks, completions, removals, skipped, and completions sent to Todoist) or failure. Tasks completed or deleted in Todoist are completed or removed here. Completing a mirrored task in Cookie completes it in Todoist as well, normally within a second, and marking it not done again reopens it there; completing a repeating task moves it to its next occurrence in both. If Todoist cannot be reached, the change is sent by the next sync. Other edits made in Cookie to a mirrored task are overwritten by the next run, while tasks added in Cookie are never touched. Disconnecting forgets the token and keeps the mirrored work; saving a token for a different Todoist account first turns the previous account's mirrors into ordinary Cookie rows.
+Settings > Tasks > Todoist mirrors a Todoist account into Tasks. Paste the Todoist API token (Todoist: Settings > Integrations > Developer); `cookie-web-tasks` checks it with Todoist, stores it encrypted and shows only its last four characters. Todoist stays the source of truth: its projects become projects (the Todoist Inbox is Cookie's Inbox), its sections become dividers, and its open tasks arrive with their sub-tasks, labels, priority, due date and time, and repeat rule when Cookie can phrase it. Scheduled syncs are the **Todoist Sync** automation, which starts hourly from 07:00 to 20:00 in the Todoist account's time zone; the page says so and links to Automations, where it is switched off or given another schedule, and where Dashboard shows its next run and what each run did. **Sync now** runs a sync at once and refreshes the Tasks view. **Sync projects** and **Sync tasks** choose what a run mirrors: with projects off, the projects already here stay as they are and incoming tasks are filed into them, or into the Inbox when their project is not here; with tasks off, the tasks already here are left alone. A task whose Todoist project is unknown here always lands in the Inbox. The page shows the last run's time, counts (projects, sections, open tasks, completions, removals, skipped, and completions sent to Todoist) or failure. Tasks completed or deleted in Todoist are completed or removed here. Completing a mirrored task in Cookie completes it in Todoist as well, normally within a second, and marking it not done again reopens it there; completing a repeating task moves it to its next occurrence in both. If Todoist cannot be reached, the change is sent by the next sync. Other edits made in Cookie to a mirrored task are overwritten by the next run, while tasks added in Cookie are never touched. Disconnecting forgets the token and keeps the mirrored work; saving a token for a different Todoist account first turns the previous account's mirrors into ordinary Cookie rows.
 
 The header search is available across applications and routes to `/search`. `cookie-web-search` federates Meilisearch results from the `messages`, `documents`, and `tasks` indexes, then hydrates owned rows from Postgres. Scope tabs can restrict results to mail, documents, or tasks. The **AI chat** button beside the header's calendar button opens the Cookie Assistant drawer on any app: a conversation over mail, documents and tasks served by Meilisearch's conversational search through `cookie-web-search`'s `POST /chat` (see [AI features](/ai-features)).
 
