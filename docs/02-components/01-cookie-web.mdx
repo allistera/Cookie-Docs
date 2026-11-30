@@ -439,6 +439,8 @@ With no automations the section reads **You have no automations yet.** and links
 
 **Recent activity** lists the latest 30 runs, newest first: the automation's name, the model's one or two sentence summary of what the run did and when it started. The dot beside a run is green for one that succeeded, red for one that failed and grey while it is running, when the line reads **Running...**. A failed run is also marked **Failed.** in red. Before anything has run it reads **No automation runs yet.**, over a faded placeholder of the list. The page is `AutomationsDashboard.vue`, loaded by `AutomationsView.vue`; it reads both lists from `cookie-web-automations` each time it is opened.
 
+Select a run to expand **Output** and **Logs**. Output shows the requested written result, such as a report or draft, or the run summary. Logs list tools in the order they were called and show whether each succeeded or failed. Older runs show the saved summary. If a run is still in progress, use **Refresh** to check whether its details are ready.
+
 ### Connections
 
 **Connections** is a directory of the services Cookie connects to, laid out as [Templates](#templates) is: a headline, a **Search connections** box, then groups of cards. There is one group, **Productivity**, with one card, **Todoist**, which opens that connection's details. Search works as it does on Templates.
