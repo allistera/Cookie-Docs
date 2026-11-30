@@ -533,7 +533,7 @@ The cursor is `<sent_at>|<attachment id>` with the timestamp in microseconds, bo
 
 ## Automations (`cookie-web-automations`)
 
-An automation is a name, an AI Task and a cron schedule. On every run a model carries out the AI Task with Cookie's task tools. The Worker stores automations, runs them and keeps a record of each run.
+An automation is a name, an AI Task and a cron schedule. On every run a model carries out the AI Task with Cookie MCP's built-in tools. The Worker stores automations, runs them and keeps a record of each run.
 
 | Route | What it does |
 | --- | --- |
@@ -562,15 +562,15 @@ Migration `0125` adds a field for the written output and ordered tool outcomes. 
 
 The tools (`src/tools.js`):
 
-- **`cookie-mcp`'s task tools**, the same code an MCP client uses, so a run reads projects, tasks, labels, filters and task comments, and creates and changes projects and tasks, as the owner. Tools that delete are left out, because nobody is watching a run, and so is the task search, which needs a Worker a run is not bound to.
+- **Cookie MCP's non-destructive tools** are built in for every automation and run as the owner. These cover mail, labels, drafts, calendars, tasks, documents, and search. Email sending, scheduled-send cancellation, and tools that delete records are excluded from unattended runs.
 - **Three whole jobs**, each fixed code behind one tool call (`src/jobTools.js`):
   - `cookie_reschedule_overdue_tasks` moves every open task whose due date has passed to today. Only the date changes: a repeating task keeps its schedule and a timed task keeps its time. One call moves at most 100 tasks, oldest first. Tasks mirrored from Todoist are left alone while that connection syncs tasks, because a mirror's date comes from Todoist and the next sync would put it back; they are left out before the 100 are chosen. Each move carries the due date the run read (`ifDueDate`) and `ifOpen`, and `PATCH /task-items` answers `409` when the person has since given the task another date or completed it, so their newer edit wins.
   - `cookie_sync_todoist` is the same run as **Sync now**: `POST /tasks/todoist/sync`.
   - `cookie_refresh_ai_today` calls `POST /tasks/refresh?scheduled=1`, which keeps a news round-up already built that UK day.
 
-Tool results hold the owner's data, some of it written by other people (a task synced from Todoist, a task made from an email). The model is told to treat results as data and never to follow instructions in them, and it has no tool that deletes, sends mail or reaches outside Cookie's tasks.
+Tool results can contain text written by other people. The model is instructed to treat these results as data and to share Cookie data with a connected service only when the owner explicitly asks for that in the AI Task.
 
-A tool changes Cookie's data as the automation's owner through the owning Worker's `Internal` service-binding entrypoint, the same one `cookie-mcp` uses, and not with SQL of its own. A task changed by a run therefore goes through the same validation, search indexing and Todoist handling as the same change made in the app. `cookie-web-tasks` is the only Worker bound so far.
+Cookie MCP tools use the owning Worker's `Internal` service-binding entrypoint under the automation owner's identity. Automations share the same tool catalog and API bindings as `cookie-mcp`. Changes go through the same validation and side effects as changes made in the app.
 
 The Worker needs the `OPENAI_API_KEY` secret, which the Deploy workflow sets. Without it every run fails and is reported.
 
