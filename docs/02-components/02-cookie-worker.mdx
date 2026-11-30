@@ -533,7 +533,7 @@ The cursor is `<sent_at>|<attachment id>` with the timestamp in microseconds, bo
 
 ## Automations (`cookie-web-automations`)
 
-An automation is a name, an AI Task and a cron schedule. On every run a model carries out the AI Task with Cookie MCP's built-in tools. The Worker stores automations, runs them and keeps a record of each run.
+An automation is a name, an AI Task and a cron schedule. A model carries out the AI Task using the automation's selected connections and Cookie's automation-specific jobs. The Worker stores automations, runs them and keeps a record of each run.
 
 | Route | What it does |
 | --- | --- |
@@ -562,7 +562,7 @@ Migration `0125` adds a field for the written output and ordered tool outcomes. 
 
 The tools (`src/tools.js`):
 
-- **Cookie MCP's non-destructive tools** are built in for every automation and run as the owner. These cover mail, labels, drafts, calendars, tasks, documents, and search. Email sending, scheduled-send cancellation, and tools that delete records are excluded from unattended runs.
+- **Cookie MCP's non-destructive tools** run as the owner when Cookie is selected. These cover mail, labels, drafts, calendars, tasks, documents, and search. Email sending, scheduled-send cancellation, and tools that delete records are excluded from unattended runs. Migration `0126` adds `automations.use_cookie_mcp` with a default of `true`. The `useCookieMcp` field on create and update controls the tools independently of third-party connections.
 - **Three whole jobs**, each fixed code behind one tool call (`src/jobTools.js`):
   - `cookie_reschedule_overdue_tasks` moves every open task whose due date has passed to today. Only the date changes: a repeating task keeps its schedule and a timed task keeps its time. One call moves at most 100 tasks, oldest first. Tasks mirrored from Todoist are left alone while that connection syncs tasks, because a mirror's date comes from Todoist and the next sync would put it back; they are left out before the 100 are chosen. Each move carries the due date the run read (`ifDueDate`) and `ifOpen`, and `PATCH /task-items` answers `409` when the person has since given the task another date or completed it, so their newer edit wins.
   - `cookie_sync_todoist` is the same run as **Sync now**: `POST /tasks/todoist/sync`.
@@ -612,12 +612,14 @@ The Worker also holds a person's connections to third-party MCP servers, shown u
 
 | Route | What it does |
 | --- | --- |
-| `GET /mcp-connections` | Which servers the caller has connected, from the table alone |
+| `GET /mcp-connections` | The built-in Cookie connection and the caller's third-party connection status |
 | `GET /mcp-connections?server=<id>` | How the server is signed in to (`oauth`, `token` or `none`), whether the caller is connected, and the tools it offers, each with its read-only hint |
 | `POST /mcp-connections/oauth/start` `{ server }` | Registers Cookie with the server's authorization server and answers with the address to sign in at; ten starts per ten minutes per user |
 | `POST /mcp-connections/oauth/finish` `{ state, code }` | Trades the code the sign-in came back with for tokens |
 | `PUT /mcp-connections` `{ server, token }` | Connects with a pasted token, checked by listing the server's tools |
 | `DELETE /mcp-connections` `{ server }` | Forgets the connection; the server is not told |
+
+`GET /mcp-connections?server=cookie` returns the Cookie tools available to automations. The connection uses the signed-in Cookie account and needs no separate credentials.
 
 - **Sign-in is discovered, not configured.** An unauthenticated `initialize` that is answered needs no sign-in. A `401` leads to the server's protected resource metadata (RFC 9728) and its authorization server's metadata (RFC 8414). When that names authorization, token and registration endpoints and offers S256, the sign-in is OAuth: dynamic client registration (RFC 7591) as a public client, then the authorization code flow with PKCE and the `resource` parameter. Anything less falls back to a pasted token.
 - **A code is only traded for the account that started the sign-in.** The sign-in comes back to Cookie-Web, which posts the code and state as the signed-in person; the state is matched against that person's own rows. A started sign-in is good for ten minutes and one callback.

@@ -390,7 +390,7 @@ The sidebar is `src/components/TasksRail.vue`, loaded as its own chunk, with its
 
 Automations is the fifth Cookie app, opened from the app switcher in the header or with **Go to Automations** in the command palette. Its sidebar starts with a **Create Automation** button, in the place Compose has in Email and Add Task has in Tasks, followed by **Dashboard**, **Connections**, **MCP Server**, **Templates** and **Chat**.
 
-An automation is a name, an **AI Task** and a cron schedule. Every run has built-in access to the person's Cookie MCP tools for mail, calendar, tasks, and documents. It can also sync Todoist and rebuild AI Today. The [`cookie-web-automations` Worker](/components/cookie-worker#automations-cookie-web-automations) stores and runs automations on their schedules, whether or not Cookie is open.
+An automation is a name, an **AI Task** and a cron schedule. By default it can use the person's Cookie MCP tools for mail, calendar, tasks, and documents. It can also sync Todoist and rebuild AI Today. The [`cookie-web-automations` Worker](/components/cookie-worker#automations-cookie-web-automations) stores and runs automations on their schedules, whether or not Cookie is open.
 
 | Sidebar item | Path |
 | --- | --- |
@@ -410,7 +410,7 @@ An automation's settings open from its **Settings** link on Dashboard, at `/auto
 - **Name**, up to 120 characters.
 - **AI Task**, up to 2,000 characters: what the automation should do, in the person's own words.
 - **Schedule (cron)**, five fields: minute, hour, day of month, month and day of week. The minute is a single number, so an automation runs at most once an hour. A new automation starts at `0 9 * * *`. A line underneath reads the schedule back, for example **Every hour from 07:00 to 20:00, every day, Europe/London time.**, or quotes the expression when it is not a shape it can put into words. A schedule without five fields, or with a minute that is not one number from 0 to 59, is named as a problem there before anything is sent; anything else wrong with it comes back from the Worker.
-- **MCP Connections** lists **Cookie MCP** as built in. Third-party services on [Connections](#connections) each have a checkbox. Ticking one gives the automation every tool that service's MCP server offers on each run, including ones that change or delete things there. A service that is not connected cannot be ticked and shows a **Connect** link to its details. A service that was ticked and has since been disconnected can still be unticked. The form reads which services are connected from `GET /mcp-connections`.
+- **MCP Connections** has a **Cookie** checkbox, selected by default. Clear it to turn off Cookie MCP for this automation. **Cookie tools** opens the connection details. Third-party services on [Connections](#connections) have their own checkboxes. Ticking one gives the automation the service's tools, including ones that change or delete data. A disconnected service shows a **Connect** link. If it was previously selected, it can still be unticked. The form reads which services are connected from `GET /mcp-connections`.
 
 On Create Automation, **Create automation** saves it, switched on, and opens Dashboard. The button stays off until the automation has a name and an AI Task and the schedule passes those two checks. A new schedule keeps time in the time zone the browser is in. Opened from a Templates card, the form starts filled in from that template and says so.
 
@@ -443,13 +443,13 @@ Select a run to expand **Output** and **Logs**. Output shows the requested writt
 
 ### Connections
 
-**Connections** is a directory of the services Cookie connects to, laid out as [Templates](#templates) is: a headline, a **Search connections** box, then groups of cards. There is one group, **Productivity**, with one card, **Todoist**, which opens that connection's details. Search works as it does on Templates.
+**Connections** is a searchable directory. **Built in** contains **Cookie**. **Productivity** contains **Todoist**. Each card opens that connection's details.
 
 The list is hard-coded in `src/lib/automationConnections.js`. The page is `AutomationsConnections.vue`, loaded by `AutomationsView.vue`; it calls no API and does not show whether a service is connected. It shares its layout, search box and cards with Templates through `AutomationsGallery.vue`.
 
 #### Connection details
 
-A card opens `/automations/connection?id=<id>`, with **Connections** still lit in the sidebar. The page shows three cards, read from the [`cookie-web-automations` Worker](/components/cookie-worker#mcp-connections) each time it opens:
+A card opens `/automations/connection?id=<id>`, with **Connections** still lit in the sidebar. The **Cookie** page shows the tools available to automations through the person's Cookie account. The [`cookie-web-automations` Worker](/components/cookie-worker#mcp-connections) supplies the list. Third-party connection pages show three cards:
 
 - **Connection** says whether Cookie is connected and since when, and holds the way to connect. When the server offers an OAuth sign-in Cookie can use, **Connect to Todoist** leaves Cookie for the service's own sign-in page; otherwise the card asks for an access token, with **Save token**. A connected server has **Disconnect**, and **Connect again** when the server no longer accepts what Cookie holds.
 - **Tools** shows how many tools the MCP server offers once connected, with the list folded behind **Show tools**: each tool's name, its description, and **Read only** or **Makes changes** from the server's own hint. Before connecting it says the server lists its tools only to a signed-in account. An automation is given these tools once the service is ticked under **MCP Connections** in its [settings](#create-automation-and-automation-settings).
