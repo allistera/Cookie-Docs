@@ -543,6 +543,7 @@ An automation is a name, an AI Task and a cron schedule. On every run a model ca
 | `DELETE /automations` | Deletes `{ id }` and its runs; a [system automation](#system-automations) answers `409` |
 | `POST /automations/run` | Runs `{ id }` now and answers with the run once it has finished |
 | `GET /automation-runs` | The caller's latest 30 runs, newest first |
+| `GET /automation-runs?id=<run-id>` | The outcome, output, and tool log for one run owned by the caller |
 
 An automation is a row in `automations` (migrations `0120` to `0122`):
 
@@ -555,7 +556,9 @@ Two clock changes a year need a rule of their own. A time the clocks skip runs a
 
 ### What a run does
 
-A run (`src/agent.js`) sends the AI Task to the OpenAI Responses API (`gpt-6-luna`, or `OPENAI_AUTOMATION_MODEL`) with the date and time in the automation's zone and a set of function tools. The model calls the tools it needs, is given each result, and ends with whether the task was done and a one or two sentence summary. That answer is the run's outcome: `succeeded` or `failed`, with the summary shown under Recent activity. Nothing is stored at OpenAI (`store: false`), so each step sends the run so far. A run is bounded to 8 model calls and 40 tool calls; a task that needs more fails saying so.
+A run (`src/agent.js`) sends the AI Task to the OpenAI Responses API (`gpt-6-luna`, or `OPENAI_AUTOMATION_MODEL`) with the date and time in the automation's zone and a set of function tools. The model calls the tools it needs, is given each result, and ends with whether the task was done, a short summary, and any requested written output. The summary appears under Recent activity. Nothing is stored at OpenAI (`store: false`), so each step sends the run so far. A run is bounded to 8 model calls and 40 tool calls; a task that needs more fails saying so.
+
+Migration `0125` adds a field for the written output and ordered tool outcomes. The tool log records names and success or failure. It excludes arguments, raw results, and model reasoning. Details are saved when the run settles and expire with the run after 30 days. Older runs retain their summaries.
 
 The tools (`src/tools.js`):
 
