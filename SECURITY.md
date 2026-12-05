@@ -32,6 +32,16 @@ overrides that remain:
   published on 30 October 2026 with no patched release inside the majors the
   tree asks for. Both sit under build tooling that the static site never runs
   for visitors; `npm run build` exercises them.
+- The 5 December 2026 update moves the minimatch override to 11.0.10 for
+  [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) and
+  adds tar 8.1.3 for
+  [GHSA-9239-v992-p74f](https://github.com/advisories/GHSA-9239-v992-p74f) and
+  the other node-tar advisories fixed only in tar 8. `@mapbox/node-pre-gyp`,
+  under Vercel's `@vercel/nft`, asks for tar 7; it is build tooling the static
+  site never runs for visitors, and `npm run build` exercises it. Retire the
+  tar override once node-pre-gyp permits tar 8. DOMPurify moves from 3.4.18 to
+  3.5.1 for
+  [GHSA-hrxw-jjj6-2g2j](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j).
 
 The dependency audit (`npm run audit:dependencies`) fails on any advisory.
 The exception it carried for
