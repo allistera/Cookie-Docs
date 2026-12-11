@@ -575,6 +575,27 @@ Labels are managed from a Labels section in the Tasks sidebar and from Settings 
 
 Saved filters sit in a Filters section of the Tasks sidebar, between Today and My Projects. A filter is a named set of up to ten rules on due date (overdue, today, tomorrow, next 7 days, any date, no date), project (including Inbox), priority, and label, matched as all or any, with any rule flipped to "is not". It lists the open tasks it fits across every project, by due date with undated tasks last, and names each task's project. Rename it in place, edit or delete it from the row (delete offers Undo), or change its rules from **Edit filter** under the title. Filters are one revisioned document per account in `users.prefs.savedTaskFilters`, read and replaced through `cookie-web-tasks`'s `GET/PUT /task-filters`; the list comes from `GET /task-items?view=page&project=filter:<id>&date=` and is evaluated in SQL.
 
+A filter can instead be written as a query, which is what the editor opens on for a new filter; the **Query / Rules** switch at the top of the editor changes between the two, and a filter is saved as one or the other (`{ id, name, query }` or `{ id, name, match, rules }`).
+
+| Term | Lists tasks that |
+| --- | --- |
+| `p1` … `p4`, `no priority` | have that priority (`no priority` is `p4`) |
+| `today`, `tomorrow`, `overdue` (or `od`) | are due then, on your own calendar day |
+| `no date` | have no due date |
+| `7 days`, `next 7 days` | are due today or in the six days after (any count from 1 to 365) |
+| `due before: 2026-12-24` | are due before that day; also `due after:` and `due:` (on that day). A date is `YYYY-MM-DD`, `today`, `tomorrow` or `yesterday` |
+| `#Work` | are in the project named Work |
+| `##Work` | are in Work or any project beneath it |
+| `%errand` | carry the label (`@errand` reads the same) |
+| `no label` | carry no labels |
+| `subtask` | are sub-tasks |
+| `recurring` | repeat |
+| `search: milk` | have the text in their name, whatever its case |
+
+Join terms with `&` (and), `|` (or) and `!` (not), and group them with parentheses: `(p1 | overdue) & ##Work & !%waiting`. `!` binds tighter than `&`, which binds tighter than `|`. A term runs to the next operator, so a project name may contain spaces (`##Home Renovation & p1`); put a backslash before an operator character that belongs to a name (`#R\&D`), and parentheses that pair up inside a term stay part of it (`search: call (mum)`). Project names are matched whatever their case; `#Inbox` is the tasks with no project, and a name shared by several projects takes all of them.
+
+The editor names what is wrong with a query under the field as you type, and points out a project or label the query names that does not exist; such a query can still be saved and lists nothing for that name until it exists. A query filter lists sub-tasks as rows of their own beside top-level tasks, which is what `subtask` and `!subtask` choose between; a sub-task of a completed task is not listed. Renaming a label rewrites it in saved queries. A query names a project by its name, so renaming a project means editing the queries that name it. The parser lives twice and must change together: `src/lib/taskFilterQuery.js` in Cookie-Web judges loaded tasks, and `taskFilterQuery.js` in `cookie-web-tasks` turns the same tree into SQL.
+
 Each list keeps the order you give it. In the list layout every row has a grip at its edge: drag it onto the upper half of another row to place it before that row, or the lower half to place it after, and the new order is saved at once (if the server refuses, the rows slide back with a notice). With the grip focused, Alt+Up and Alt+Down move the row one place. The Inbox, each project and each label list has an order of its own, and new tasks join at the bottom. Today is ordered by due date, with each day arranged separately in an order that belongs to Today alone, so re-arranging a day there never moves a task among its siblings in its project. A saved filter's list and the board layout cannot be re-arranged. Dragging a row onto the sidebar instead moves it: onto a project or the Inbox to file it there, onto Today to make it due today, or onto a label to tag it.
 
 Dividers are rules dropped between rows to group them; each can carry a short heading centred on the rule, edited in place. A divider moves like any row but is never placed next to another divider.
