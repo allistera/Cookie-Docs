@@ -403,7 +403,7 @@ Meilisearch owns keyword/semantic ranking for three indexes: `messages`, `docume
 
 ## Task ordering (`cookie-web-tasks`)
 
-`GET /task-items` lists a project, the Inbox or a label by `position` (migration `0062`), then `created_at`; Today by `due_date`, then `today_position` (`0063`, `NULL` last), then `position`; and a saved filter by due date with undated rows last, then `position`. `POST /task-items/reorder` saves a drag or keyboard move as the rows in their new order rather than a midpoint between neighbours, so a move is one statement and never runs out of precision; the response lists the rows that changed with their new value.
+`GET /task-items` lists a project, the Inbox or a label by `position` (migration `0062`), then `created_at`; Today by `due_date`, then `today_position` (`0063`, `NULL` last), then `position`; and a saved filter by due date with undated rows last, then `position`. A saved filter written as a query (`{ id, name, query }`, validated on `PUT /task-filters` by the parser in `taskFilterQuery.js`) is compiled to a `WHERE` fragment from its parsed tree, with `#project` terms resolved to the caller's project ids first; its page also lists sub-tasks whose parent is still open, where a rule filter and every other list return top-level tasks only. `POST /task-items/reorder` saves a drag or keyboard move as the rows in their new order rather than a midpoint between neighbours, so a move is one statement and never runs out of precision; the response lists the rows that changed with their new value.
 
 | Body | Behaviour |
 | --- | --- |
@@ -667,7 +667,7 @@ Fourteen of the tools work with the Tasks app. All go through routes `cookie-web
 | `cookie_search_tasks` | read | Open tasks by meaning and keywords, up to 50 |
 | `cookie_list_task_comments` | read | A task's discussion thread, oldest first; an attachment is named, not returned |
 | `cookie_list_task_labels` | read | Task labels with colour and task count |
-| `cookie_list_task_filters` | read | Saved task filters with their rules |
+| `cookie_list_task_filters` | read | Saved task filters with their rules or query |
 | `cookie_list_projects` | read | Every project, flat, with its parent |
 | `cookie_create_task` | write | Creates a task or sub-task |
 | `cookie_update_task` | write | Changes the fields passed; completes or reopens |
