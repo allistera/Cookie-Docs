@@ -197,7 +197,8 @@ flowchart TB
 ```
 
 - **`data-enricher`** runs inbox triage only. It has no cron of its own: its schedule is the AI Today Refresh automation in `cookie-web-automations` (to begin with every day, hourly from 09:00 to 19:00 Europe/London), whose runs reach it through `cookie-web-tasks`, beside on-demand `POST /run`. It triages the last 24 hours of Inbox mail, plus mail marked done in that time, and stores the result in Postgres for AI Today through `cookie-web-tasks`. News generation and per-email task extraction are disabled; existing stored results remain readable.
-- **On-time delivery** is the `ScheduledSendClock` Durable Object inside `cookie-web-send`: queuing a send arms its single alarm for the earliest pending time, and when it fires the same claim-and-deliver code the flush route uses runs, then re-arms from the next pending send.
+- **On-time delivery** uses the `ScheduledSendClock` Durable Object inside `cookie-web-send`. The alarm runs a batch of up to 20 messages, subject to the attachment budget. It takes one message per mailbox before taking a second from any mailbox. If eligible work remains, the clock schedules another batch in five seconds.
+- **Retries** preserve the sender's chosen time in `scheduled_for`. A mailbox that exhausts its minute quota becomes eligible at the next minute boundary. Other deferred deliveries wait 15 minutes. The alarm uses the later of `scheduled_for` and `retry_at`.
 - **`scheduled-send-flusher`** is the safety net behind that alarm. It runs every 15 minutes and calls `POST /send/flush` on `cookie-web-send` over a Cloudflare service binding, which picks up retries, expired leases and anything a lost alarm missed, and runs the housekeeping sweeps. It owns no mail-sending logic itself — `cookie-web-send` claims the due rows and calls Resend.
 
 See [Cookie-Worker → data-enricher and scheduled-send-flusher](/components/cookie-worker) for both.

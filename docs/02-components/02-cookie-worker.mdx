@@ -541,7 +541,7 @@ An automation is a name, an AI Task and a cron schedule. A model carries out the
 | `POST /automations` | Creates one from `{ name, instruction, trigger }`; an account can have 20 |
 | `PATCH /automations` | Changes `name`, `instruction`, `enabled` or `trigger` of `{ id }` |
 | `DELETE /automations` | Deletes `{ id }` and its runs; a [system automation](#system-automations) answers `409` |
-| `POST /automations/run` | Runs `{ id }` now and answers with the run once it has finished |
+| `POST /automations/run` | Runs `{ id }` now and returns its outcome. Returns HTTP 409 if the automation is already running |
 | `GET /automation-runs` | The caller's latest 30 runs, newest first |
 | `GET /automation-runs?id=<run-id>` | The outcome, output, and tool log for one run owned by the caller |
 
@@ -576,14 +576,14 @@ The Worker needs the `OPENAI_API_KEY` secret, which the Deploy workflow sets. Wi
 
 ### How a run happens
 
-The cron fires every five minutes, so a scheduled time is kept to within five minutes.
+The cron checks for due work every five minutes. A backlog can delay a run beyond one tick.
 
 1. The tick marks any run still `running` after 15 minutes as failed. That is a run whose invocation died.
 2. It claims the automation whose `next_run_at` passed longest ago: one transaction moves its `next_run_at` on to the schedule's next time and writes its run as `running`.
 3. After that transaction commits, it carries out the run and records `succeeded` or `failed` with the summary.
 4. It repeats steps 2 and 3 until nothing is due, for at most ten automations a tick.
 
-Automations are claimed one at a time so that whatever stops a tick early leaves the rest still due, with their schedules untouched, for the next tick. A failure to record one run's outcome is reported and does not stop the automations after it; that run is marked failed by step 1 of a later tick.
+Each tick runs up to two automations concurrently. It claims another job only when a slot opens and skips automations with active runs. Unclaimed work stays due for the next tick. The `automation_claim` event records `queueAgeMs` and `concurrentRuns`. The `automation_run` event records `durationMs`. A failure to record one run's outcome is reported and does not stop the automations after it; that run is marked failed by step 1 of a later tick.
 
 Because the schedule moves on before the run starts, a scheduled time runs at most once. A run that fails is not retried; the next scheduled time runs as usual. A stored schedule the Worker cannot read switches its automation off. `POST /automations/run` records a `manual` run and leaves the schedule alone, and it works on an automation that is switched off.
 
