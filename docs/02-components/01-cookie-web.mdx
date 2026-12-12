@@ -1,9 +1,15 @@
 ---
 title: Cookie-Web
-description: The Vue 3 browser application, its Vercel health check, and owner of Cookie's shared mail-app database schema.
+description: The Vue 3 browser application, its Vercel health check, and its mailbox and offline storage modules.
 ---
 
-Cookie-Web is Cookie's browser client and the owner of the [shared Supabase schema](/data-model). The SPA is deployed at [mail.infinitywave.online](https://mail.infinitywave.online). Its browser-facing APIs run on the `cookie-web-*` Cloudflare Workers in Cookie-Worker; the only function left on Vercel is `/api/health`. The browser sends, schedules, cancels and sets follow-up reminders by calling the `cookie-web-send` Worker directly, posts composer attachments to that Worker's `POST /send/attachments` route and removes them with `DELETE /send/attachments/:id`, the same calls the iOS app makes.
+Cookie-Web is Cookie's browser client. Cookie-Worker owns the [shared Supabase schema](/data-model). The SPA is deployed at [mail.infinitywave.online](https://mail.infinitywave.online). Its browser-facing APIs run on the `cookie-web-*` Cloudflare Workers in Cookie-Worker; the only function left on Vercel is `/api/health`. The browser sends, schedules, cancels and sets follow-up reminders by calling the `cookie-web-send` Worker directly, posts composer attachments to that Worker's `POST /send/attachments` route and removes them with `DELETE /send/attachments/:id`, the same calls the iOS app makes.
+
+## Mailbox and offline storage
+
+Components use the Pinia store in `src/stores/inbox.js`. It coordinates account changes and delegates folder loading, search, labels, reading, message changes, compose, drafts and scheduled sends to separate action modules. The HTTP clients for mailbox pages and message writes live in `src/services/`. The store ignores an older refresh once a newer one has started.
+
+IndexedDB version 2 adds indexes to existing outbox entries for account, resource, kind and failure. The browser keeps the original replay order. An edit retains the account that started it. Task replay shares the same per-task queue as live edits. A new edit carries forward any queued fields, and a successful response clears only the revision it acknowledged.
 
 ## Technology
 
