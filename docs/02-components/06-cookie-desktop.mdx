@@ -1,0 +1,67 @@
+---
+title: Cookie-Desktop
+description: The Electron wrapper that runs Cookie-Web as a Mac app which stays in the Dock and keeps its unread badge current.
+---
+
+Cookie-Desktop is a thin Electron window around the production web app at [mail.infinitywave.online](https://mail.infinitywave.online). It ships no copy of Cookie-Web and owns no server-side logic or data: it loads the deployed site, so a Cookie-Web release reaches the desktop app without a new desktop build.
+
+## Why it exists
+
+A web app installed from Chrome or Safari on macOS cannot keep its Dock badge current once its window is closed. Chrome quits the app with its last window, and Safari unloads the page. Cookie-Desktop adds the two behaviours that need a native shell:
+
+- **Closing the window keeps the app running.** The red button and `Cmd+W` hide the window; clicking the Dock icon shows it again. `Cmd+Q` quits.
+- **The Dock badge follows the unread count in the background.** The page keeps running while the window is hidden, with background throttling off so it still reports itself as visible and goes on receiving mail.
+
+## Layout
+
+<FileTree>
+
+- main.js — creates the window; owns hide-on-close, the Dock badge, permissions, and where links open
+- preload.js — supplies `navigator.setAppBadge` and `clearAppBadge` to the page
+- lib/policy.js — URL, badge-count, user-agent, and link-routing rules, with no Electron in them
+- scripts/
+  - build.mjs — packages and ad hoc signs `Cookie.app`
+  - smoke.mjs — runs the real main process against a stand-in page
+- test/
+  - unit/ — unit tests for `lib/policy.js`
+  - smoke-main.js — the smoke test's assertions
+- build/icon.icns — app icon
+
+</FileTree>
+
+## How the badge reaches the Dock
+
+Cookie-Web already calls the Web Badging API (`navigator.setAppBadge`) with the unread inbox count. Electron does not ship that API, so the preload script defines the two methods in the page and forwards each call to the main process, which sets the Dock badge. Cookie-Web therefore has no desktop-specific code. The main process accepts a badge message only from the main frame of the main window while it is on the app's own origin.
+
+## Links, sign-in, and permissions
+
+- A window the page opens stays in the app only when it is blank or on the app's origin; attachment previews rely on this. Other `http`, `https`, and `mailto` links open in the default browser, and any other scheme is dropped.
+- Auth0 sign-in is a full-page redirect and stays inside the window. The app removes the Electron and app tokens from its user agent, because identity providers can refuse sign-in from embedded browsers.
+- Electron grants every permission request by default. Cookie-Desktop grants them to the app's origin only.
+
+## Build, test, and run
+
+Requires Node 22 or newer; building `Cookie.app` requires macOS.
+
+```sh
+npm install
+npm start            # run from source
+npm run build        # package out/Cookie-darwin-<arch>/Cookie.app
+npm run lint
+npm run format:check
+npm test             # unit tests, then the smoke test
+```
+
+`COOKIE_URL` points the app at another deployment, such as a local Cookie-Web dev server. `BUILD_ARCH` selects `arm64` or `x64` when packaging.
+
+## Releases
+
+Pull requests run the dependency audit, format check, ESLint, unit tests, and the smoke test on Linux. Every push to `main` repeats those checks, builds `Cookie.app` for Apple Silicon and Intel on a macOS runner, and publishes both zips on a GitHub release tagged `v<version>-build.<run number>`.
+
+The app is signed ad hoc, not with an Apple Developer ID, and is not notarised. macOS quarantines a downloaded copy, so after moving it to `/Applications` the flag has to be cleared once:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Cookie.app
+```
+
+A copy built locally is not quarantined and opens without this step.
