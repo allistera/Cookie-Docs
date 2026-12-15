@@ -93,9 +93,23 @@ Press `/` anywhere outside a text field to open Cookie Command. It runs actions 
 
 ## Calendar
 
+### Day view
+
+The calendar at `/calendar` opens on the day view, which lays the day out left to right as one strip. It shows 8 AM to 7 PM and scrolls sideways to the earlier and later hours. Events are solid blocks, tasks due that day are dashed chips with a checkbox that completes them in place, and all-day items sit in the band above the hours.
+
+Tasks you have put off to **Someday** line the row along the bottom of the calendar. They have no day yet, so this row is where you pick work up and give it one.
+
+![The calendar day view with an event, three timed tasks, an all-day task, and the Someday row along the bottom](./images/screenshots/calendar-day.png)
+
+To schedule a Someday task, drag it from the row onto the day. A dashed slot follows the pointer in quarter-hour steps, as long as the task's time estimate (30 minutes if it has none). Dropping the task saves that day and time as its due date and takes it out of the row. A task or event already on the day can be dragged along the strip to another time in the same way.
+
+![A Someday task being dragged onto the day, with a dashed slot marking where it will land](./images/screenshots/calendar-day-drag.png)
+
+The Someday row also appears under the week view, whose day columns take drops too. The month view has no times, so it takes none.
+
 ### Week view
 
-The calendar at `/calendar` shows events from every calendar that is switched on in its sidebar, with dated tasks on their due date. The Day, Week, and Month switch sits at the top right.
+The week view shows events from every calendar that is switched on in the sidebar, with dated tasks on their due date. The Day, Week, and Month switch sits at the top right.
 
 ![The calendar week view with events and dated tasks](./images/screenshots/calendar-week.png)
 
