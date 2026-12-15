@@ -1,24 +1,25 @@
 ---
 title: Cookie-Desktop
-description: The Electron wrapper that runs Cookie-Web as a Mac app which stays in the Dock and keeps its unread badge current.
+description: The Electron wrapper that runs Cookie-Web as a Mac app which stays in the Dock, keeps its unread badge current, and notifies on new mail.
 ---
 
 Cookie-Desktop is a thin Electron window around the production web app at [mail.infinitywave.online](https://mail.infinitywave.online). It ships no copy of Cookie-Web and owns no server-side logic or data: it loads the deployed site, so a Cookie-Web release reaches the desktop app without a new desktop build.
 
 ## Why it exists
 
-A web app installed from Chrome or Safari on macOS cannot keep its Dock badge current once its window is closed. Chrome quits the app with its last window, and Safari unloads the page. Cookie-Desktop adds the two behaviours that need a native shell:
+A web app installed from Chrome or Safari on macOS cannot keep its Dock badge current once its window is closed. Chrome quits the app with its last window, and Safari unloads the page. Cookie-Desktop adds the three behaviours that need a native shell:
 
 - **Closing the window keeps the app running.** The red button and `Cmd+W` hide the window; clicking the Dock icon shows it again. `Cmd+Q` quits.
 - **The Dock badge follows the unread count in the background.** The page keeps running while the window is hidden, with background throttling off so it still reports itself as visible and goes on receiving mail.
+- **New mail raises a notification.** A rise in the unread count while the window is hidden or unfocused shows a native notification with the unread total; clicking it opens the window.
 
 ## Layout
 
 <FileTree>
 
-- main.js — creates the window; owns hide-on-close, the Dock badge, permissions, and where links open
+- main.js — creates the window; owns hide-on-close, the Dock badge, new-mail notifications, permissions, and where links open
 - preload.js — supplies `navigator.setAppBadge` and `clearAppBadge` to the page
-- lib/policy.js — URL, badge-count, user-agent, and link-routing rules, with no Electron in them
+- lib/policy.js — URL, badge-count, new-mail, user-agent, and link-routing rules, with no Electron in them
 - scripts/
   - build.mjs — packages and ad hoc signs `Cookie.app`
   - smoke.mjs — runs the real main process against a stand-in page
@@ -32,6 +33,15 @@ A web app installed from Chrome or Safari on macOS cannot keep its Dock badge cu
 ## How the badge reaches the Dock
 
 Cookie-Web already calls the Web Badging API (`navigator.setAppBadge`) with the unread inbox count. Electron does not ship that API, so the preload script defines the two methods in the page and forwards each call to the main process, which sets the Dock badge. Cookie-Web therefore has no desktop-specific code. The main process accepts a badge message only from the main frame of the main window while it is on the app's own origin.
+
+## New-mail notifications
+
+The wrapper has no feed of messages; the unread count the page reports for the badge is its only signal. It compares each count with the previous one and notifies when the count rises, with these exceptions:
+
+- The first count after a page load or reload is the starting point, not new mail.
+- A rise while the window is visible and focused is ignored, so marking mail unread in the app stays quiet.
+
+Because only the count crosses over, the notification reads "New email" or "3 new emails" with the unread total, and cannot name a sender or subject. A newer notification replaces the previous one. Electron's macOS notifications require a code-signed app; if macOS rejects one, the app logs the failure and carries on.
 
 ## Links, sign-in, and permissions
 
