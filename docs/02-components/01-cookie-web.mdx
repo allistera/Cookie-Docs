@@ -553,6 +553,16 @@ The checks read English, and stay quiet when they cannot tell: names are not che
 
 Everything runs in the browser; no message text is sent to an AI model or a Worker for this. The rules are `src/lib/sendChecks.js`, loaded as its own chunk while a message is being written. `src/composables/useSendChecks.js` holds the send and `src/components/SendCheckWarnings.vue` is the panel. If the chunk cannot be loaded the message is sent unchecked. Cookie-iOS does not have these checks.
 
+## Private notes
+
+**Add private note** in the reader, under an email's attachments, keeps a plain-text note that only the account's owner sees. In a conversation, **About** chooses whether the note is on the whole conversation or on one of its emails; either way it shows whichever of those emails is open, labelled with what it is about. Notes can be edited and deleted, and hold up to 10,000 characters. Ctrl+Enter (or ⌘+Enter) saves.
+
+Text that has not been saved stays with its email while the page is open, so moving to another email and back does not lose it; a reload does. Escape closes the note only when nothing in it has changed. Saving needs a connection, and notes are not kept for offline reading.
+
+Recipients never see a note: it is stored apart from mail, and replies, forwards, drafts, search, AI features and the MCP server do not read it. Permanently deleting an email deletes the notes on it.
+
+The panel is `src/components/PrivateNotes.vue`, a lazy chunk that reads and writes [`/messages/notes`](/components/cookie-worker#private-notes-api). It stays hidden while `cookie-web-messages` answers that route with a `404`, which is how a Worker from before notes existed responds. The inbox list does not mark emails that have notes, and Cookie-iOS does not show them.
+
 ## Several messages and emails open at once
 
 Only one message fits the composer and one email the reader, so the others wait as tabs along the bottom right of the screen, each titled by its subject (a message with no subject yet reads "New message"). Clicking a tab brings it back; clicking the tab of whatever is open puts it away again, and the close button on a tab removes it.

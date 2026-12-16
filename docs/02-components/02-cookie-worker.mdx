@@ -458,6 +458,19 @@ Without the `FILES` binding the upload route answers `503`, so a Worker deployed
 
 A message read from `cookie-web-messages` carries its conversation: the newest 50 messages of the thread, oldest first, leaving out deleted mail and mail held or blocked by sender screening. `POST /messages` adds and removes labels with `add_label`, `remove_label` and `update_labels` (several at once, in one transaction). Each acts only on the owner's user labels: naming a system label such as Spam or Paper Trail answers `404` and changes nothing.
 
+## Private notes API
+
+`cookie-web-messages` serves the signed-in owner's notes on their own mail at `/messages/notes` (`src/privateNotes.js`). Another account's message or note answers `404`.
+
+| Request | Does |
+| --- | --- |
+| `GET ?messageId=<UUID>` | Lists every note in that message's conversation, oldest first, up to 500. Each has `id`, `messageId` (`null` when it is about the whole conversation), `body`, `createdAt` and `updatedAt`. |
+| `POST { messageId, scope, body }` | Adds a note. `scope` is `message` or `conversation`. Returns `201` with `note`. |
+| `PATCH { id, body }` | Rewrites a note and returns it. |
+| `DELETE ?id=<UUID>` | Returns `204`, also when the note is already gone. |
+
+A body is plain text of 1 to 10,000 characters after trimming. Responses are `private, no-store`. Notes have [their own table](/data-model), which sending, quoting, search, AI features and `cookie-mcp` do not read. Deploy after migration `0129_private_notes.sql`.
+
 ## AI-assisted unsubscribe
 
 `cookie-web-messages` handles standards-based one-click and `mailto:` unsubscribe first. A one-click request counts as an unsubscribe only when the sender answers with a `2xx` status; a redirect is not followed, and like any other answer it falls through to the next method. When a sender offers only a web page, an optional AI tier can inspect the untrusted page, propose one bounded form submission, and verify the result. URL, redirect, form, size, timeout, and public-address checks constrain the model; login, CAPTCHA, JavaScript-only, or ambiguous flows fail closed.
