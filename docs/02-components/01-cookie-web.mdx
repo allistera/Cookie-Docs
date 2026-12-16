@@ -553,6 +553,14 @@ The checks read English, and stay quiet when they cannot tell: names are not che
 
 Everything runs in the browser; no message text is sent to an AI model or a Worker for this. The rules are `src/lib/sendChecks.js`, loaded as its own chunk while a message is being written. `src/composables/useSendChecks.js` holds the send and `src/components/SendCheckWarnings.vue` is the panel. If the chunk cannot be loaded the message is sent unchecked. Cookie-iOS does not have these checks.
 
+## Inbox Pause
+
+The pause button beside the inbox tabs holds new mail out of the inbox. Mail that was already there stays, and anything that belongs in the **Important** tab still comes through: mail the classifier rates high priority, mail in a category named Important, and mail due now. The button turns into play and shows how many loaded emails are being held; pressing it puts them back under their usual tabs.
+
+Held mail is only hidden, not moved. Search and label folders still find it, and it is not marked read. The sidebar count, the tab title, the app icon badge and this browser's notifications leave it out. New mail is held until the classifier has rated it, so an important email can appear a few moments after it arrives.
+
+An email counts as new when its sent time is later than the pause, so one sent before the pause but delivered after it is still shown. The pause is kept in that browser (`localStorage` key `cookie:inbox-pause`, one entry per account) and shared by its open tabs. Other devices, Cookie-iOS and ntfy alerts are not paused.
+
 ## Private notes
 
 **Add private note** in the reader, under an email's attachments, keeps a plain-text note that only the account's owner sees. In a conversation, **About** chooses whether the note is on the whole conversation or on one of its emails; either way it shows whichever of those emails is open, labelled with what it is about. Notes can be edited and deleted, and hold up to 10,000 characters. Ctrl+Enter (or ⌘+Enter) saves.
