@@ -559,7 +559,7 @@ The pause button beside the inbox tabs holds new mail out of the inbox. Mail tha
 
 Held mail is only hidden, not moved. Search and label folders still find it, and it is not marked read. The sidebar count, the tab title, the app icon badge and this browser's notifications leave it out. New mail is held until the classifier has rated it, so an important email can appear a few moments after it arrives.
 
-An email counts as new when its sent time is later than the pause, so one sent before the pause but delivered after it is still shown. The pause is kept in that browser (`localStorage` key `cookie:inbox-paused-at`, one time per account) and shared by its open tabs. Other devices, Cookie-iOS and ntfy alerts are not paused.
+An email counts as new when its sent time is later than the pause, so one sent before the pause but delivered after it is still shown. The pause is kept in that browser (`localStorage` key `cookie:inbox-pause`, one entry per account) and shared by its open tabs. Other devices, Cookie-iOS and ntfy alerts are not paused.
 
 ## Private notes
 
