@@ -538,6 +538,21 @@ Drafts, Send Later and an undone send keep all three lines. The Sent copy stores
 
 The lines are `src/components/ComposerCopies.vue`, shared by `ComposerWindow.vue` and the reply box in `TraditionalInboxView.vue` (which loads it as its own chunk). The browser sends `cc` and `bcc` to `POST /send` on `cookie-web-send` only when someone is on them. [Cookie-Worker](/components/cookie-worker#cc-and-bcc-recipients) documents the API side, and [Operations](/operations#cc-and-bcc) the order to deploy in.
 
+## Smart Send Checks
+
+Pressing Send, or choosing a time for Send Later, first looks over the message. If something seems wrong it is held, and a **Check before sending** panel lists why. **Keep editing** (or Escape) returns to the message and **Send anyway** (**Schedule anyway** for Send Later) lets it go. A warning disappears as soon as its cause is put right. The composer and the reply box both do this.
+
+| Check | Warns when |
+| --- | --- |
+| Missing attachment | The message says something is attached or enclosed and it has no attachments. |
+| Incorrect name | The greeting names someone who is not on To or Cc. Common short names (Bob for Robert) are accepted; near-misses (Sara for Sarah) are not. |
+| Conflicting dates | A weekday does not match its date, a date does not exist, "today" or "tomorrow" disagrees with the date beside it, or the subject and message give different dates. For Send Later, "today" and "tomorrow" are counted from the scheduled time. |
+| Unintended recipient | An address is one slip away from a contact or a common mail provider, or one person is the only recipient outside an organisation everyone else belongs to. |
+
+The checks read English, and stay quiet when they cannot tell: names are not checked when any recipient is a shared mailbox or an address with no known name, and people already in the conversation are not questioned on a reply. Quoted mail, forwarded messages and the signature are ignored. Retrying a schedule that was not confirmed is not checked, because the message must stay unchanged.
+
+Everything runs in the browser; no message text is sent to an AI model or a Worker for this. The rules are `src/lib/sendChecks.js`, loaded as its own chunk while a message is being written. `src/composables/useSendChecks.js` holds the send and `src/components/SendCheckWarnings.vue` is the panel. If the chunk cannot be loaded the message is sent unchecked. Cookie-iOS does not have these checks.
+
 ## Several messages and emails open at once
 
 Only one message fits the composer and one email the reader, so the others wait as tabs along the bottom right of the screen, each titled by its subject (a message with no subject yet reads "New message"). Clicking a tab brings it back; clicking the tab of whatever is open puts it away again, and the close button on a tab removes it.
