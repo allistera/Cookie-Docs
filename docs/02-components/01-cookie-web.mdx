@@ -561,6 +561,16 @@ Held mail is only hidden, not moved. Search and label folders still find it, and
 
 An email counts as new when its sent time is later than the pause, so one sent before the pause but delivered after it is still shown. The pause is kept in that browser (`localStorage` key `cookie:inbox-pause`, one entry per account) and shared by its open tabs. Other devices, Cookie-iOS and ntfy alerts are not paused.
 
+## Thread changes
+
+Opening a conversation you have read before shows only the messages that arrived since, each already expanded, under a line such as "2 new messages since you last read this". The email you opened always shows, even if it is not one of them. **Show all** brings back the whole conversation and **Show only changes** hides the rest again. Your own replies do not count as new.
+
+If more than five messages are new, the latest five open expanded and the others stay collapsed. A message that arrives while the conversation is open still counts as new the next time. Changes are whole messages: text a reply quotes from earlier emails is not removed.
+
+Opening any email in a conversation marks the whole conversation as read for this purpose, separately from each email's unread state. The mark syncs with the account, so reading on one browser counts on another. Conversations opened before this feature was released have no mark, so each opens in full once. Cookie-iOS does not have this view and does not move the mark.
+
+The view is `src/composables/useThreadChanges.js`, and the mark is described under [Message threads and labels](/components/cookie-worker#message-threads-and-labels).
+
 ## Private notes
 
 Choose **Add private note** under an email's attachments to write a plain-text note only you can see. Under **About**, choose **Whole conversation** or **This email**, even if nobody has replied yet. You can also pick another email in the conversation by sender and date. Open any email in the conversation to see all its notes and what each one refers to. You can edit or delete notes. Each holds up to 10,000 characters. Ctrl+Enter (or ⌘+Enter) saves.
