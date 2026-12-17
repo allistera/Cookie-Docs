@@ -67,7 +67,6 @@ Filter by person, project, date or activity type. The timeline could also help a
 
 | Feature                   | What it would do                                                                                |
 | ------------------------- | ----------------------------------------------------------------------------------------------- |
-| **Thread Changes**        | Show only what's changed in a conversation since you last read it.                              |
 | **Attachment Comparison** | Compare two versions of an attached document and highlight changes.                             |
 | **Smart Snooze**          | Snooze until a particular person replies, a meeting ends or a related task is completed.        |
 | **Email Expiry**          | Automatically clear expired verification codes, promotions and other short-lived messages.      |
