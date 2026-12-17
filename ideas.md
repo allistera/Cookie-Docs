@@ -4,17 +4,7 @@ Cookie's biggest opportunity is to connect email, tasks, calendar, documents and
 
 ## 🍪 Features that could make Cookie stand out
 
-### 1. Commitments — Never forget a promise
-
-Recognise commitments made in conversations, in both directions.
-
-- **You promised** — “I'll send you the proposal by Friday.”
-- **Waiting on others** — “I'll get that refund processed tomorrow.”
-- **Potentially overdue** — Show commitments that appear unresolved and suggest a follow-up when appropriate.
-
-Cookie's existing follow-up reminders track whether someone replied. Commitments would track what's still outstanding even after a reply. For example, “We're looking into it” would leave a promised refund open.
-
-### 2. Spaces — Permanent project workspaces
+### 1. Spaces — Permanent project workspaces
 
 Give users the option to turn a temporary Bucket into a persistent workspace.
 
@@ -29,7 +19,7 @@ For example, a **Japan Holiday** space could contain:
 
 Cookie could suggest related items automatically. Users could also ask questions scoped to a single space.
 
-### 3. Paper Trail 2.0
+### 2. Paper Trail 2.0
 
 Turn Paper Trail into a personal purchase and transaction manager.
 
@@ -42,7 +32,7 @@ Turn Paper Trail into a personal purchase and transaction manager.
 
 Imagine opening Cookie and seeing _“Your headphones have three days left in their return window.”_
 
-### 4. Catch Me Up
+### 3. Catch Me Up
 
 Create a personalised briefing for when you've been away. Choose **Since yesterday**, **Since Friday**, **While I was away** or a custom date range.
 
@@ -57,7 +47,7 @@ Cookie would summarise:
 
 This could be particularly useful after a holiday or a busy week.
 
-### 5. Cookie Timeline
+### 4. Cookie Timeline
 
 Show a unified, chronological history of activity across Cookie.
 
@@ -77,9 +67,6 @@ Filter by person, project, date or activity type. The timeline could also help a
 
 | Feature                   | What it would do                                                                                |
 | ------------------------- | ----------------------------------------------------------------------------------------------- |
-| **Smart Send Checks**     | Warn about missing attachments, incorrect names, conflicting dates and unintended recipients.   |
-| **Inbox Pause**           | Temporarily hold incoming mail from view, with exceptions for important senders.                |
-| **Private Notes**         | Attach personal notes to emails and conversations that recipients never see.                    |
 | **Thread Changes**        | Show only what's changed in a conversation since you last read it.                              |
 | **Attachment Comparison** | Compare two versions of an attached document and highlight changes.                             |
 | **Smart Snooze**          | Snooze until a particular person replies, a meeting ends or a related task is completed.        |
@@ -90,7 +77,7 @@ Filter by person, project, date or activity type. The timeline could also help a
 
 ## ✨ AI and personalisation
 
-### 6. Cookie Memory
+### 5. Cookie Memory
 
 Allow Cookie to remember useful information about you across conversations. For example:
 
@@ -102,7 +89,7 @@ Allow Cookie to remember useful information about you across conversations. For 
 
 Provide a dedicated page where you can inspect, edit or remove every remembered fact.
 
-### 7. AI Today — Evening Edition
+### 6. AI Today — Evening Edition
 
 Complement the existing morning dashboard with an end-of-day review.
 
@@ -116,7 +103,7 @@ Complement the existing morning dashboard with an end-of-day review.
 
 Include a **Plan Tomorrow** button to review suggested task scheduling.
 
-### 8. Proactive Suggestions
+### 7. Proactive Suggestions
 
 Cookie could notice useful patterns without requiring a manually configured automation.
 
@@ -127,7 +114,7 @@ Cookie could notice useful patterns without requiring a manually configured auto
 
 Every suggestion should be dismissible, with a **Don't suggest this again** option.
 
-### 9. Natural-language command bar
+### 8. Natural-language command bar
 
 Expand the existing command palette to support actions described in plain English.
 
@@ -192,10 +179,7 @@ Show a preview before performing changes.
 
 | Priority | Feature                              | Estimated effort | Impact    |
 | -------- | ------------------------------------ | ---------------- | --------- |
-| 1        | Reply Coverage and Smart Send Checks | Low–Medium       | High      |
-| 2        | Private Email Notes                  | Low              | High      |
 | 3        | Automation Dry Runs                  | Medium           | High      |
-| 4        | Commitments                          | Medium–High      | Very high |
 | 5        | Daily Capacity                       | Medium           | High      |
 | 6        | Catch Me Up                          | Medium           | High      |
 | 7        | Event-based Automations              | High             | Very high |
