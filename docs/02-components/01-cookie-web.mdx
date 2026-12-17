@@ -569,7 +569,7 @@ Unsaved text stays with its email while you move around the mailbox. Reloading t
 
 Recipients never see a note: it is stored apart from mail, and replies, forwards, drafts, search, AI features and the MCP server do not read it. Permanently deleting an email deletes the notes on it.
 
-The panel is `src/components/PrivateNotes.vue`, a lazy chunk that reads and writes [`/messages/notes`](/components/cookie-worker#private-notes-api). It stays hidden while `cookie-web-messages` answers that route with a `404`, which is how a Worker from before notes existed responds. Saved notes also appear in [Cookie-iOS](/components/cookie-ios#private-notes).
+The panel is `src/components/PrivateNotes.vue`, a lazy chunk that reads and writes [`/messages/notes`](/components/cookie-worker#private-notes-api). It stays hidden while `cookie-web-messages` answers that route with a `404`, which is how a Worker from before notes existed responds. The inbox list does not mark emails that have notes, and Cookie-iOS does not show them.
 
 ## Several messages and emails open at once
 
