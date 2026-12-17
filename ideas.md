@@ -177,15 +177,15 @@ Show a preview before performing changes.
 
 ## Suggested roadmap
 
-| Priority | Feature                              | Estimated effort | Impact    |
-| -------- | ------------------------------------ | ---------------- | --------- |
-| 3        | Automation Dry Runs                  | Medium           | High      |
-| 5        | Daily Capacity                       | Medium           | High      |
-| 6        | Catch Me Up                          | Medium           | High      |
-| 7        | Event-based Automations              | High             | Very high |
-| 8        | Spaces                               | High             | Very high |
-| 9        | Paper Trail 2.0                      | High             | Very high |
-| 10       | Cookie Memory                        | High             | Very high |
+| Priority | Feature                 | Estimated effort | Impact    |
+| -------- | ----------------------- | ---------------- | --------- |
+| 3        | Automation Dry Runs     | Medium           | High      |
+| 5        | Daily Capacity          | Medium           | High      |
+| 6        | Catch Me Up             | Medium           | High      |
+| 7        | Event-based Automations | High             | Very high |
+| 8        | Spaces                  | High             | Very high |
+| 9        | Paper Trail 2.0         | High             | Very high |
+| 10       | Cookie Memory           | High             | Very high |
 
 These are preliminary estimates based on Cookie's existing architecture. Each feature still needs engineering review.
 
