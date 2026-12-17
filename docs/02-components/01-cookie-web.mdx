@@ -563,13 +563,13 @@ An email counts as new when its sent time is later than the pause, so one sent b
 
 ## Private notes
 
-**Add private note** in the reader, under an email's attachments, keeps a plain-text note that only the account's owner sees. In a conversation, **About** chooses whether the note is on the whole conversation or on one of its emails; either way it shows whichever of those emails is open, labelled with what it is about. Notes can be edited and deleted, and hold up to 10,000 characters. Ctrl+Enter (or ⌘+Enter) saves.
+Choose **Add private note** under an email's attachments to write a plain-text note only you can see. Under **About**, choose **Whole conversation** or **This email**, even if nobody has replied yet. You can also pick another email in the conversation by sender and date. Open any email in the conversation to see all its notes and what each one refers to. You can edit or delete notes. Each holds up to 10,000 characters. Ctrl+Enter (or ⌘+Enter) saves.
 
-Text that has not been saved stays with its email while the page is open, so moving to another email and back does not lose it; a reload does. Escape closes the note only when nothing in it has changed. Saving needs a connection, and notes are not kept for offline reading.
+Unsaved text stays with its email while you move around the mailbox. Reloading the page, signing out or switching accounts clears it. Escape closes the note only when nothing in it has changed. Saving needs a connection, and notes are not kept for offline reading.
 
 Recipients never see a note: it is stored apart from mail, and replies, forwards, drafts, search, AI features and the MCP server do not read it. Permanently deleting an email deletes the notes on it.
 
-The panel is `src/components/PrivateNotes.vue`, a lazy chunk that reads and writes [`/messages/notes`](/components/cookie-worker#private-notes-api). It stays hidden while `cookie-web-messages` answers that route with a `404`, which is how a Worker from before notes existed responds. The inbox list does not mark emails that have notes, and Cookie-iOS does not show them.
+The panel is `src/components/PrivateNotes.vue`, a lazy chunk that reads and writes [`/messages/notes`](/components/cookie-worker#private-notes-api). It stays hidden while `cookie-web-messages` answers that route with a `404`, which is how a Worker from before notes existed responds. Saved notes also appear in [Cookie-iOS](/components/cookie-ios#private-notes).
 
 ## Several messages and emails open at once
 
