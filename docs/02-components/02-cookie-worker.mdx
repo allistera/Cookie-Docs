@@ -332,7 +332,7 @@ That time is never less than a day after the message became due to expire. `mess
 The 15-minute cron soft-deletes mail whose time has passed, at most 500 per tick, and clears `search_indexed_at` so the drift sweep removes it from search. It chooses and deletes in two statements of one transaction. Choosing locks each message and its conversation, which holds off a reply, draft, note, star or Keep until the tick is done, and the second statement checks the time again. A message being changed at that moment is skipped until the next tick. A tick that deletes anything logs `expired_mail_purged` with `deleted`; a failure logs `expired_mail_purge_failed` and is reported to Sentry without stopping the other sweeps.
 
 - `GET /emails/expiry` on `cookie-web-emails` answers `{ "expiry": { "code", "promotion", "other" }, "minDays", "maxDays" }`, each type `{ "enabled", "days" }`. `PUT` takes `{ "expiry" }` with one or more of the types, leaves the others as they are, and answers `400` for anything else. The settings are stored in `users.prefs.emailExpiry` with when each type was switched on and when its days last changed.
-- `GET /messages?id=` on `cookie-web-messages` returns `expiry_type` and `expires_at`. `GET /messages/expiry?id=` returns those two alone. `PATCH /messages` with `{ "id", "is_kept": true }` exempts a message, and restores it if Email Expiry had already deleted it.
+- `GET /messages?id=` on `cookie-web-messages` returns `expiry_type` and `expires_at`. `GET /messages/expiry?id=` returns those two alone. `PATCH /messages` with `{ "id", "is_kept": true }` exempts a message, and restores it if Email Expiry had already deleted it (`messages.expired_at` is set). A message the owner deleted stays deleted.
 
 ## Draft retention
 
