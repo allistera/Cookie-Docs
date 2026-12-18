@@ -9,7 +9,9 @@ Cookie-Web is Cookie's browser client. Cookie-Worker owns the [shared Supabase s
 
 Components use the Pinia store in `src/stores/inbox.js`. It coordinates account changes and delegates folder loading, search, labels, reading, message changes, compose, drafts and scheduled sends to separate action modules. The HTTP clients for mailbox pages and message writes live in `src/services/`. The store ignores an older refresh once a newer one has started.
 
-IndexedDB version 2 adds indexes to existing outbox entries for account, resource, kind and failure. The browser keeps the original replay order. An edit retains the account that started it. Task replay shares the same per-task queue as live edits. A new edit carries forward any queued fields, and a successful response clears only the revision it acknowledged.
+IndexedDB version 2 adds indexes to existing outbox entries for account, resource, kind and failure. The browser replays edits in order, skipping unavailable resources so independent edits can still sync. An edit retains the account that started it. Task replay shares the same per-task queue as live edits. A new edit carries forward any queued fields, and a successful response clears only the revision it acknowledged.
+
+The browser retries queued changes without a sync banner or a decision prompt. Retries back off from five seconds to five minutes. A refused edit, such as a change to a missing resource, stays on the device and waits an hour for another attempt unless edited again. A recurring task completion cannot advance a later occurrence. Document sync checks the latest version and merges independent block edits when the original version and stable block IDs are available. The local edit wins for the same field or block, or for the whole body when blocks cannot be matched.
 
 ## Technology
 
