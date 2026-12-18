@@ -688,6 +688,20 @@ A task can be marked as blocked until another task is completed.
 
 The links live in `task_dependencies` (migration `0133`) and are read and changed through `cookie-web-tasks` at `/task-dependencies`. Every listed task carries `blockedBy` (its open blockers) and `isBlocking`. In the web app `src/components/TaskDependencies.vue` is the panel section, `src/lib/taskDependencies.js` holds the calls and the row's wording, and the task store drops a completed or deleted task from every loaded row's `blockedBy` so the list follows without a reload.
 
+## Meeting Follow-through
+
+Turns the notes in a document into suggested tasks, decisions and follow-up emails. Nothing happens until you accept a suggestion.
+
+- **Opening it.** An open document has a **Follow through** button in its toolbar. It opens a panel on the right and Cookie AI reads the notes once, including typing that has not been saved yet. **Read the notes again** asks afresh.
+- **Suggested tasks.** Each has a title you can edit and a due date, filled in only when the notes gave a day. Your own actions are ticked; an action the notes give to someone else is listed as "For Priya" and left unticked. **Add 3 tasks** adds the ticked ones to your Inbox. Each task's panel shows **From notes** with a link back to the document.
+- **Decisions.** **Add to notes** writes them into the document as a list under a **Decisions** heading at the top, or adds them to that list when the notes already have one.
+- **Follow-up emails.** One for each person or group who needs to be told or asked something. **Open draft** puts it in the composer above your signature; whatever you were writing stays as a tab. A name is addressed when it matches exactly one of your mail contacts, by full name or by a first name only one contact has. Otherwise the panel says no address was found and To is left for you. Drafts are never sent for you.
+- **Not suggested twice.** Tasks already added from the document and decisions already under its Decisions heading are left out the next time the notes are read. Emails are suggested each time.
+- **Limits.** Notes of more than 40,000 characters are refused, not cut. At most 20 tasks, 15 decisions and 5 emails are suggested. Four readings a minute.
+- **Elsewhere.** It works on any document, not only ones started from a meeting. Cookie-iOS does not have it.
+
+The panel is `src/components/MeetingFollowThrough.vue`; `src/lib/meetingFollowThrough.js` holds the request, the contact matching and the writing of decisions into the blocks. The suggestions come from `cookie-web-ai` at [`POST /meeting-follow-through`](/ai-features#meeting-follow-through). A task remembers its notes in `task_items.source_document_id` (migration `0134`).
+
 ## Tasks and unified search
 
 Cookie's Tasks app stores user-authored work separately from the overnight enricher's email-derived `tasks` rows. It supports a static Inbox, Today (including overdue work), nested projects, editable task details, completion, reassignment, due dates, Todoist-style priorities (P1 most urgent through P4 default, shown as coloured flags in the panel and coloured completion circles in the list), and subtasks through the task panel.

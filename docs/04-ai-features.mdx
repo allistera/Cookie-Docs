@@ -15,6 +15,7 @@ Cookie's AI features are deliberately narrow: each one assists a specific, famil
 | AI Compose | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API |
 | Writing suggestions in the composer | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API, no reasoning pass |
 | Reply Coverage when a reply is sent | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API, no reasoning pass |
+| Meeting Follow-through on a document | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API, low reasoning |
 | Document chat and editing | `cookie-web-ai` (Cookie-Worker) | GPT-6.1 Sol via OpenAI Responses API |
 | Reading-view summaries | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API |
 | Natural-language calendar drafts | `cookie-web-calendar` (Cookie-Worker) | OpenAI Responses API |
@@ -32,6 +33,7 @@ Every model is an OpenAI model called with the one `OPENAI_API_KEY` each Worker 
 | Compose, summaries, new documents, rule drafts | `gpt-6-luna` | 0.10 / 0.50 | `OPENAI_COMPOSE_MODEL`, `OPENAI_SUMMARY_MODEL`, `OPENAI_DOCUMENT_MODEL` |
 | Writing suggestions in the composer | `gpt-6-luna`, no reasoning pass | 0.10 / 0.50 | `OPENAI_COMPOSE_MODEL` |
 | Reply Coverage | `gpt-6-luna`, no reasoning pass | 0.10 / 0.50 | `OPENAI_COMPOSE_MODEL` |
+| Meeting Follow-through | `gpt-6-luna`, low reasoning | 0.10 / 0.50 | `OPENAI_FOLLOW_THROUGH_MODEL` |
 | Calendar and task drafts, unsubscribe assistance | `gpt-6-luna` | 0.10 / 0.50 | `OPENAI_CALENDAR_MODEL`, `OPENAI_UNSUBSCRIBE_MODEL` (task drafts have none) |
 | AI Today triage | `gpt-6-luna`, or `gpt-6.1-terra` (1 / 5) when chosen in Settings | 0.10 / 0.50 | Settings → AI Today |
 | Automation runs | `gpt-6-luna` | 0.10 / 0.50 | `OPENAI_AUTOMATION_MODEL` on `cookie-web-automations` |
@@ -182,6 +184,20 @@ When a reply is sent from Cookie-Web, Cookie AI compares it with the email being
 
 A request is at most about 2,700 input tokens and 600 output tokens, estimated from the character limits, which is under 0.0006 USD at `gpt-6-luna`'s rates. Nothing is stored. The reply text does leave the browser for OpenAI each time a reply is checked, which is why the Settings switch says so.
 
+
+## Meeting Follow-through
+
+In Documents, **Follow through** asks Cookie AI to read the open notes and suggest what should happen next: tasks, the decisions that were made, and follow-up emails. [Cookie-Web](/components/cookie-web#meeting-follow-through) lists them for the owner to accept one by one.
+
+`POST /meeting-follow-through` on `cookie-web-ai` takes `{ document: { id, title, blocks }, today }`, the editor's current draft of a document the caller owns. It answers `{ tasks: [{ title, owner, mine, dueDate }], decisions: [...], emails: [{ to, subject, body }] }`.
+
+- **It only suggests.** The route stores nothing and creates or sends nothing. Tasks are made by `cookie-web-tasks`, decisions are written by the document's own save, and an email only opens as a draft.
+- **Notes are data.** The model is told to treat the notes as untrusted text and never to invent a person, a date or a commitment. Its answer is reduced to well-formed entries within length limits (20 tasks, 15 decisions, 5 emails) before it is returned.
+- **Whose task it is.** `owner` is the name as the notes write it. `mine` is true for the note-taker's own actions, and always true when the notes name nobody.
+- **Nothing twice.** Tasks already made from the document and decisions already under a "Decisions" heading are sent to the model as already done, and dropped again from its answer by a comparison that ignores case, spacing and a closing full stop.
+- **Never cut.** Notes over 40,000 characters are refused with 400. A document with almost no text answers with empty lists without a model call or a quota claim.
+- **A quota of its own.** Scope `meeting-follow-through`, four requests a minute per user.
+- **Not logged.** Neither the notes nor the model's answer is written to the logs.
 
 ## AI Today
 
