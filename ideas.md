@@ -69,7 +69,6 @@ Filter by person, project, date or activity type. The timeline could also help a
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | **Attachment Comparison** | Compare two versions of an attached document and highlight changes. [Proposal](#attachment-comparison-proposal) below. |
 | **Smart Snooze**          | Snooze until a particular person replies, a meeting ends or a related task is completed.                               |
-| **Reply Coverage**        | Highlight questions in the original email that your draft hasn't answered.                                             |
 | **Rule Simulator**        | Preview which existing emails a new rule would affect before enabling it.                                              |
 | **Sender Cleanup**        | Show senders you routinely ignore and offer bulk archive, unsubscribe or notification controls.                        |
 

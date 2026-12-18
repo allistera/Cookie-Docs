@@ -14,6 +14,7 @@ Cookie's AI features are deliberately narrow: each one assists a specific, famil
 | Mailbox Q&A (`POST /ask`, legacy) | `cookie-web-search` (Cookie-Worker) | OpenAI Chat Completions API |
 | AI Compose | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API |
 | Writing suggestions in the composer | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API, no reasoning pass |
+| Reply Coverage when a reply is sent | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API, no reasoning pass |
 | Document chat and editing | `cookie-web-ai` (Cookie-Worker) | GPT-6.1 Sol via OpenAI Responses API |
 | Reading-view summaries | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API |
 | Natural-language calendar drafts | `cookie-web-calendar` (Cookie-Worker) | OpenAI Responses API |
@@ -30,6 +31,7 @@ Every model is an OpenAI model called with the one `OPENAI_API_KEY` each Worker 
 | Mail classification on arrival | `gpt-6-luna` | 0.10 / 0.50 | `AI_MODEL` on `mail-app-ingest` |
 | Compose, summaries, new documents, rule drafts | `gpt-6-luna` | 0.10 / 0.50 | `OPENAI_COMPOSE_MODEL`, `OPENAI_SUMMARY_MODEL`, `OPENAI_DOCUMENT_MODEL` |
 | Writing suggestions in the composer | `gpt-6-luna`, no reasoning pass | 0.10 / 0.50 | `OPENAI_COMPOSE_MODEL` |
+| Reply Coverage | `gpt-6-luna`, no reasoning pass | 0.10 / 0.50 | `OPENAI_COMPOSE_MODEL` |
 | Calendar and task drafts, unsubscribe assistance | `gpt-6-luna` | 0.10 / 0.50 | `OPENAI_CALENDAR_MODEL`, `OPENAI_UNSUBSCRIBE_MODEL` (task drafts have none) |
 | AI Today triage | `gpt-6-luna`, or `gpt-6.1-terra` (1 / 5) when chosen in Settings | 0.10 / 0.50 | Settings → AI Today |
 | Automation runs | `gpt-6-luna` | 0.10 / 0.50 | `OPENAI_AUTOMATION_MODEL` on `cookie-web-automations` |
@@ -52,6 +54,7 @@ AI Inbox is Cookie's normal mailbox with assistance layered around it — not a 
 | --- | --- | --- |
 | When mail arrives | Deterministic label rules, AI classification, spam scoring, priority, and the mail-list preview | Labels and Spam placement update; the list shows a sentence or two under the subject; the message becomes available to search |
 | When the user asks | Search, the assistant chat, a thread summary, or AI Compose | A result or draft is returned to the authenticated client |
+| When the user sends a reply | Reply Coverage | Questions in the original email that the reply leaves open are listed before it goes; the user can answer them or send anyway |
 | While the user writes a message | Writing suggestions | The likely next words are shown in grey after the caret; they join the message only if the user presses Tab |
 | On the AI Today Refresh automation's schedule or on refresh | AI Today triage | Recent-inbox triage is stored for AI Today; news and task extraction do not run |
 
@@ -164,6 +167,21 @@ Three things keep the feature quick and cheap:
 - **Small requests.** Estimated from the character limits above, a request is at most about 1,400 input tokens and 100 output tokens, under 0.0002 USD at `gpt-6-luna`'s rates, and usually a fraction of that. The quota therefore caps an hour of continuous typing at about 0.35 USD. This is the only AI cost that scales with typing, and it is zero when the feature is switched off (Settings → Signature → Writing suggestions).
 
 Nothing is stored: the suggestion is not saved, and it is not part of the draft unless accepted. The text before the caret does leave the browser for OpenAI at each pause while the feature is on, which is why the Settings switch says so.
+
+## Reply Coverage
+
+When a reply is sent from Cookie-Web, Cookie AI compares it with the email being answered. If that email asked something the reply does not address, the reply is held in the [Smart Send Checks](/components/cookie-web#reply-coverage) panel with each open question quoted, and the same words are highlighted in the email.
+
+`POST /reply-coverage` on `cookie-web-ai` takes `replyToMessageId` and `text`, the words the writer wrote without quoted mail or the signature. The Worker loads the original message itself, and only if it belongs to the caller and is not held by screening. It answers `{ "unanswered": [...] }`, up to five quotes in the email's order.
+
+- **What counts as a question.** Direct questions and requests addressed to the reader. The prompt excludes rhetorical questions, pleasantries, quoted earlier mail, signatures and footers. A reply answers a question if it responds in any way, including a refusal or a promise to answer later.
+- **Only sure verdicts.** The model gives each verdict a confidence, and only those of at least `0.8` are kept. A false alarm costs trust in the real ones.
+- **Quotes are checked.** Each quote must be found in the original email, compared without regard to spacing, case or curly quotes, and the email's own words are what is returned. Text that is not in the email cannot reach the panel, whatever the email tells the model. A quote longer than 300 characters is dropped.
+- **Quick or not at all.** No reasoning pass and a four-second timeout. Cookie-Web also stops waiting after four seconds, and after any failure, and sends the reply unchecked. The check never blocks a send.
+- **A quota of its own.** Scope `reply-coverage`, 20 requests a minute per user. An email with no question mark and none of a few request words is answered with an empty list without a model call or a quota claim.
+
+A request is at most about 2,700 input tokens and 600 output tokens, estimated from the character limits, which is under 0.0006 USD at `gpt-6-luna`'s rates. Nothing is stored. The reply text does leave the browser for OpenAI each time a reply is checked, which is why the Settings switch says so.
+
 
 ## AI Today
 

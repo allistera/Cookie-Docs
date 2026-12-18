@@ -106,7 +106,7 @@ The production SPA calls Worker custom domains declared in `src/lib/apiWorkers.j
 | `emails-api` / `cookie-web-emails` | `GET /emails`, `GET /emails/state`, `GET/PUT /emails/compose-preferences`, `GET/PUT /emails/out-of-office` |
 | `messages-api` / `cookie-web-messages` | message read/state/unsubscribe, bodies, attachments, contacts, `GET /messages/subscriptions`, `GET /messages/attachments` |
 | `labels-api` / `cookie-web-labels` | label and label-rule CRUD |
-| `ai-api` / `cookie-web-ai` | `POST /compose`, `POST /compose-suggest`, `POST /summarize` |
+| `ai-api` / `cookie-web-ai` | `POST /compose`, `POST /compose-suggest`, `POST /reply-coverage`, `POST /summarize` |
 | `automations-api` / `cookie-web-automations` | `GET/POST/PATCH/DELETE /automations`, `POST /automations/run`, `GET /automation-runs` |
 | `calendar-api` / `cookie-web-calendar` | calendar/event CRUD, subscriptions, sync, AI interpretation, and `POST /calendar-availability` |
 | `search-api` / `cookie-web-search` | `GET /search` for mail or federated scopes; `GET/PUT /saved-views`; `POST /chat` for the assistant drawer |
@@ -580,7 +580,19 @@ Pressing Send, or choosing a time for Send Later, first looks over the message. 
 
 The checks read English, and stay quiet when they cannot tell: names are not checked when any recipient is a shared mailbox or an address with no known name, and people already in the conversation are not questioned on a reply. Quoted mail, forwarded messages and the signature are ignored. Retrying a schedule that was not confirmed is not checked, because the message must stay unchanged.
 
-Everything runs in the browser; no message text is sent to an AI model or a Worker for this. The rules are `src/lib/sendChecks.js`, loaded as its own chunk while a message is being written. `src/composables/useSendChecks.js` holds the send and `src/components/SendCheckWarnings.vue` is the panel. If the chunk cannot be loaded the message is sent unchecked. Cookie-iOS does not have these checks.
+Apart from [Reply Coverage](#reply-coverage), everything runs in the browser; no message text is sent to an AI model or a Worker for these four checks. The rules are `src/lib/sendChecks.js`, loaded as its own chunk while a message is being written. `src/composables/useSendChecks.js` holds the send and `src/components/SendCheckWarnings.vue` is the panel. If the chunk cannot be loaded the message is sent unchecked. Cookie-iOS does not have these checks.
+
+## Reply Coverage
+
+Sending a reply also asks Cookie AI which questions in the email being answered the reply leaves open. If there are any, the reply is held in the same **Check before sending** panel, with a line for each: **Not answered: "Can you send the signed copy by Friday?"** The same words are highlighted in the email above, and clicking a line scrolls to them. **Keep editing** returns to the reply, where the highlights stay until it is sent or checked again. **Send anyway** lets it go.
+
+The check runs when Send is pressed, on the reply box and on a reply written in the composer window; the composer lists the questions but has no email beside it to highlight. The Send button reads **Checking…** for the second or so it takes. The reply cannot be edited meanwhile. Leaving the email or closing the window during the check means nothing was checked or sent, and a notice says so. Pressing Send again with the same words does not ask twice. New messages and forwards are not checked.
+
+It never stops a reply going. If Cookie AI is unsure, takes longer than four seconds, is over its allowance or cannot be reached, the reply is sent as if nothing were open. It counts direct questions and requests addressed to you, not pleasantries, rhetorical questions, quoted earlier mail or signatures. At most five are listed. It reads English best.
+
+Settings → Signature → **Reply coverage** switches it off. The choice is kept in that browser. While it is on, the words of each reply and the email it answers are sent to the AI model when Send is pressed; [AI features](/ai-features#reply-coverage) describes the request.
+
+The client is `src/lib/replyCoverage.js`, loaded with the send checks, and `src/composables/useSendChecks.js` holds the send. Highlights in an HTML email are drawn by the frame's bridge script (`public/email-body-bridge.js`), which is sent the quotes as text and wraps the matching text nodes; plain-text emails are marked by `src/lib/textMarks.js`. Cookie-iOS does not have this check.
 
 ## Inbox Pause
 

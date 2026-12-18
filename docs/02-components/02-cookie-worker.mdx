@@ -11,7 +11,7 @@ Twelve Workers serve Cookie's browser APIs on custom domains, cookie-mcp serves 
 
 | Worker | Trigger | Purpose |
 | --- | --- | --- |
-| `cookie-web-ai` | HTTP | `POST /compose` and `/summarize` on a shared durable AI quota; `POST /compose-suggest` (the composer's [writing suggestions](/ai-features#writing-suggestions)) on a quota of its own |
+| `cookie-web-ai` | HTTP | `POST /compose` and `/summarize` on a shared durable AI quota; `POST /compose-suggest` (the composer's [writing suggestions](/ai-features#writing-suggestions)) and `POST /reply-coverage` ([Reply Coverage](/ai-features#reply-coverage)), each on a quota of its own |
 | `cookie-web-automations` | HTTP + 5-minute cron | `/automations`, `/automations/run` and `/automation-runs`: a person's [automations](#automations-cookie-web-automations) (an AI Task on a cron schedule), the cron that runs the ones that have come due by giving each task to an OpenAI model with Cookie's task tools, and the record of each run |
 | `cookie-web-calendar` | HTTP | `/calendar-events`, `/calendars`, and `POST /calendar-availability`, including recurrence, ICS sync (listing the calendars also refreshes, in the background, the two stalest subscriptions last synced more than 12 hours ago), fresh availability reads, and natural-language event drafts |
 | `cookie-web-emails` | HTTP | keyset-paginated `/emails` lists, `/emails/state` bootstrap, composer preferences, and out-of-office settings |
