@@ -45,6 +45,33 @@ The browser retries queued changes without a sync banner or a decision prompt. R
 
 </FileTree>
 
+## Email Expiry
+
+**Settings → Email Expiry** deletes mail that is only useful for a short time. There are three types, each with its own switch and number of days (1 to 365), and all are off until switched on:
+
+| Type | Default days | Examples |
+| --- | --- | --- |
+| Verification codes | 1 | One-time codes |
+| Promotions | 14 | Sales, discounts and other marketing |
+| Other short-lived mail | 7 | Sign-in links, reminders of events about to happen |
+
+Cookie AI decides the type as an email arrives, and leaves the email alone unless it is at least 90% sure. The days count from arrival. Only mail that arrives after a type is switched on can expire, so switching one on never deletes what is already there. After the number of days changes, nothing is deleted for another day.
+
+Nothing is deleted without a day's notice. An email that becomes due to expire, whether because it has just been classified or because it has lost what protected it (a star, a note, a draft reply, a snooze), is kept for at least one more day, however old it is.
+
+An open email that will expire says so under its subject, for example **Will be deleted in 3 days · Promotion**, with a **Keep** button that exempts it for good. The notice checks the date each time it is shown. Deleted mail cannot be restored in Cookie, with one exception: pressing **Keep** on an email that was deleted while it was still open brings it back.
+
+Marking an email Done does not protect it. These are never deleted by Email Expiry:
+
+- starred mail, and snoozed mail, including after it returns
+- anything in Paper Trail
+- an email with a private note, or in a conversation with one
+- a conversation you have written in, or an email you have a draft or scheduled reply to
+- an email with an open commitment or a calendar invitation
+- held, blocked and spam mail, which follow their own rules
+
+The setting and notice are offered in Cookie-Web only, but the mail is deleted everywhere.
+
 ## Draft retention
 
 A draft that is not starred is deleted 30 days after its last edit. The deletion is permanent: there is no Trash for drafts to be restored from.

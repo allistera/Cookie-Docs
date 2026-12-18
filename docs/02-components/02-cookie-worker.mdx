@@ -323,6 +323,17 @@ Both lines are passed to Resend as `cc` and `bcc`, kept in the delivery ledger w
 
 The four columns come from migration `0114`. Both Workers read them through `to_jsonb(row) ->> 'cc_addresses'`, which answers `NULL` for a column that does not exist yet, and write them with a statement of their own that runs only when a line is used or has changed. A Worker deployed before the migration therefore behaves as it did; only a draft or a Send Later that has a Cc or Bcc line fails, visibly, until the migration is applied.
 
+## Email Expiry
+
+`mail-app-ingest`'s classifier stores a type on new mail, `message_ai.expiry_type` (`code`, `promotion` or `other`), when its confidence is at least `0.9`. Spam and Paper Trail mail get none. The Postgres function `message_expires_at(message_id)` turns that type, the owner's settings and the [exemptions](/components/cookie-web#email-expiry) into a delete time, or `NULL` for never. The reader's notice and the deletion both call it, so they cannot disagree.
+
+That time is never less than a day after the message became due to expire. `messages.expiry_armed_at` records when the sweep first found it due, and is cleared when it stops being due, so the day starts again for a message that loses a star, note, draft reply or snooze. Only the sweep writes the column.
+
+The 15-minute cron soft-deletes mail whose time has passed, at most 500 per tick, and clears `search_indexed_at` so the drift sweep removes it from search. It chooses and deletes in two statements of one transaction. Choosing locks each message and its conversation, which holds off a reply, draft, note, star or Keep until the tick is done, and the second statement checks the time again. A message being changed at that moment is skipped until the next tick. A tick that deletes anything logs `expired_mail_purged` with `deleted`; a failure logs `expired_mail_purge_failed` and is reported to Sentry without stopping the other sweeps.
+
+- `GET /emails/expiry` on `cookie-web-emails` answers `{ "expiry": { "code", "promotion", "other" }, "minDays", "maxDays" }`, each type `{ "enabled", "days" }`. `PUT` takes `{ "expiry" }` with one or more of the types, leaves the others as they are, and answers `400` for anything else. The settings are stored in `users.prefs.emailExpiry` with when each type was switched on and when its days last changed.
+- `GET /messages?id=` on `cookie-web-messages` returns `expiry_type` and `expires_at`. `GET /messages/expiry?id=` returns those two alone. `PATCH /messages` with `{ "id", "is_kept": true }` exempts a message, and restores it if Email Expiry had already deleted it (`messages.expired_at` is set). A message the owner deleted stays deleted.
+
 ## Draft retention
 
 `mail-app-ingest`'s 15-minute cron deletes drafts that are not starred and are more than 30 days past the later of `drafts.updated_at` and `drafts.retention_from`, at most 500 per tick. It is the same delete as `DELETE /drafts/:id`, so the draft's attachment rows go with it. The statement repeats its conditions on the row it deletes, so a star or a save that commits while it waits for that row keeps the draft. A tick that deletes anything logs `drafts_purged` with `deleted`; a failure logs `draft_purge_failed` and is reported to Sentry without stopping the other sweeps.

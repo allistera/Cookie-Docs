@@ -122,6 +122,12 @@ The Email attachments folder in Documents needs no migration and no new secret. 
 
 To check it after the rollout, open Documents, open **Email attachments**, and confirm that a recent file is listed under the current month, that **Sent** shows only files sent from Cookie, and that a file downloads.
 
+### Email Expiry
+
+Roll out in this order: apply migration `0132` (merging to Cookie-Worker's `main` runs it), deploy `cookie-web-messages`, `cookie-web-emails` and `mail-app-ingest`, then let Vercel publish the client. `cookie-web-messages` and `mail-app-ingest` name what the migration adds, so neither goes out before it. If the client is published first, **Settings → Email Expiry** says it could not load and no email shows a notice; nothing else is affected.
+
+Nothing is deleted at rollout: every type is off, and mail that arrived before its type was switched on never expires.
+
 ### Draft retention
 
 Roll out in this order: apply migration `0119` (merging to Cookie-Worker's `main` runs it), deploy `cookie-web-drafts` and `mail-app-ingest`, then let Vercel publish the client with the star. Both Workers name the new columns, so neither goes out before the migration. If the client is published before `cookie-web-drafts` is deployed, pressing a star fails with a message and nothing else is affected.
