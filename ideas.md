@@ -148,7 +148,6 @@ Show a preview before performing changes.
 ## 📅 Calendar and Tasks
 
 - **Focus Mode** — Pick a task, start a timer, silence non-essential notifications and display only related material.
-- **Task Dependencies** — Mark tasks as blocked until another task is completed.
 - **Task Templates** — Create reusable groups of tasks and subtasks for recurring processes.
 - **Travel Time** — Add preparation and travel buffers around appointments.
 - **Meeting Follow-through** — Turn meeting notes into suggested tasks, decisions and follow-up emails.
