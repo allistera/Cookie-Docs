@@ -176,7 +176,7 @@ When a reply is sent from Cookie-Web, Cookie AI compares it with the email being
 
 - **What counts as a question.** Direct questions and requests addressed to the reader. The prompt excludes rhetorical questions, pleasantries, quoted earlier mail, signatures and footers. A reply answers a question if it responds in any way, including a refusal or a promise to answer later.
 - **Only sure verdicts.** The model gives each verdict a confidence, and only those of at least `0.8` are kept. A false alarm costs trust in the real ones.
-- **Quotes are checked.** Each quote must be found in the original email, compared without regard to spacing, case or curly quotes, and the email's own words are what is returned. Text that is not in the email cannot reach the panel, whatever the email tells the model.
+- **Quotes are checked.** Each quote must be found in the original email, compared without regard to spacing, case or curly quotes, and the email's own words are what is returned. Text that is not in the email cannot reach the panel, whatever the email tells the model. A quote longer than 300 characters is dropped.
 - **Quick or not at all.** No reasoning pass and a four-second timeout. Cookie-Web also stops waiting after four seconds, and after any failure, and sends the reply unchecked. The check never blocks a send.
 - **A quota of its own.** Scope `reply-coverage`, 20 requests a minute per user. An email with no question mark and none of a few request words is answered with an empty list without a model call or a quota claim.
 
