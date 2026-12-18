@@ -672,6 +672,22 @@ When the tasks do not fit, the line turns amber and says by how much: `5h 30m of
 
 The working day is fixed at 9:00 to 17:00 and does not yet follow a setting. Everything is worked out in the browser from tasks and events already loaded for the Tasks app and the calendar: `src/lib/dailyCapacity.js` holds the arithmetic, `src/composables/useCapacityEvents.js` loads the week's events in one request for every line on the page, refreshes them every five minutes while the tab is showing and moves the week on at midnight, and `src/components/DailyCapacity.vue` is the line. Cookie-iOS does not show it.
 
+## Task Dependencies
+
+A task can be marked as blocked until another task is completed.
+
+- **Setting it.** The task panel has a **Blocked by** section under the sub-tasks. **Add a task** opens a search over your open tasks; picking one makes this task wait on it. A task can wait on up to 20 tasks. The other task's panel lists this one under **Blocking**. The × beside a blocker removes the link.
+- **In lists.** A blocked task stays where it is, dimmed, with a lock and `Blocked by “Sign the lease”` (or `… and 2 more`). Clicking that opens the task it is waiting on. The Tasks sidebar shows the lock too.
+- **Unblocking.** A task is blocked while any task it waits on is open. Completing the last one unblocks it at once and adds a line to its activity. A completed blocker stays in the panel, struck through, because reopening it blocks the task again. Deleting a blocker removes the link.
+- **Completing a blocked task** is allowed. A notice says what it was blocked by.
+- **What is refused.** A task cannot wait on itself, on its own parent or sub-task, on a task that is already completed, or on a task that is (directly or through a chain) waiting on it. The panel says which.
+- **Repeating tasks.** A repeating task is never completed, only moved to its next day, so completing one occurrence removes the links to the tasks it was blocking.
+- **Today and Daily Capacity.** Blocked tasks stay in Today but are left out of the day's total, since they cannot be started yet.
+- **Filters.** The filter query terms `blocked` and `blocking` find tasks that are waiting and tasks that something is waiting on.
+- **Elsewhere.** Cookie-iOS and Todoist do not show or sync the links.
+
+The links live in `task_dependencies` (migration `0133`) and are read and changed through `cookie-web-tasks` at `/task-dependencies`. Every listed task carries `blockedBy` (its open blockers) and `isBlocking`. In the web app `src/components/TaskDependencies.vue` is the panel section, `src/lib/taskDependencies.js` holds the calls and the row's wording, and the task store drops a completed or deleted task from every loaded row's `blockedBy` so the list follows without a reload.
+
 ## Tasks and unified search
 
 Cookie's Tasks app stores user-authored work separately from the overnight enricher's email-derived `tasks` rows. It supports a static Inbox, Today (including overdue work), nested projects, editable task details, completion, reassignment, due dates, Todoist-style priorities (P1 most urgent through P4 default, shown as coloured flags in the panel and coloured completion circles in the list), and subtasks through the task panel.
@@ -697,6 +713,8 @@ A filter can instead be written as a query, which is what the editor opens on fo
 | `no label` | carry no labels |
 | `subtask` | are sub-tasks |
 | `recurring` | repeat |
+| `blocked` | are waiting on a task that is not done |
+| `blocking` | have an open task waiting on them |
 | `search: milk` | have the text in their name, whatever its case |
 
 Join terms with `&` (and), `|` (or) and `!` (not), and group them with parentheses: `(p1 | overdue) & ##Work & !%waiting`. `!` binds tighter than `&`, which binds tighter than `|`. A term runs to the next operator, so a project name may contain spaces (`##Home Renovation & p1`); put a backslash before an operator character that belongs to a name (`#R\&D`), and parentheses that pair up inside a term stay part of it (`search: call (mum)`). Project names are matched whatever their case; `#Inbox` is the tasks with no project, and a name shared by several projects takes all of them.

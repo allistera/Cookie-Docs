@@ -412,6 +412,23 @@ Meilisearch owns keyword/semantic ranking for three indexes: `messages`, `docume
 
 `GET /search` without `scope` keeps the mail-only response used by existing clients; `GET /search?ids=<uuid,...>` (up to 20) returns the owner's messages by id, in the order given and in that same shape, without a Meilisearch query (the assistant drawer uses it to list an answer's emails in the inbox). `scope=all|mail|documents|tasks` returns a federated response for Cookie-Web's unified search page. Subtask text is folded into its top-level task's search document. `POST /chat` streams the assistant drawer's conversation from Meilisearch's conversational search: the Worker validates the conversation, spends the shared `ai` quota, signs a per-request tenant token that pins the model's searches to the owner (`user_id`, and `is_deleted = false` for mail), pushes the chat workspace settings once per isolate, and reduces Meilisearch's OpenAI-shaped stream to `searching`, `sources`, `message`, `token` and `done` events. A conversation holds at most 40 messages; a question may be 4,000 characters, and an assistant answer or a search result 20,000, since every earlier answer is sent back with the next turn. It needs the `MEILISEARCH_CHAT_API_KEY` secret (a key with `search`, `chatCompletions` and `chatsSettings.update`) and answers 503 without it. `POST /ask` remains owner-scoped mailbox retrieval plus an OpenAI answer with sources, kept for older clients. It answers with one JSON response and does not stream; a `stream=1` parameter is ignored.
 
+## Task dependencies (`cookie-web-tasks`)
+
+`task_dependencies` (migration `0133`) holds one row per link: `task_id` waits on `blocker_id`. Both cascade from `task_items`, so deleting either task removes the link. A task is blocked while any of its blockers has no `completed_at`; that is worked out on read, so the link survives the blocker's completion and reopening it blocks the task again.
+
+| Request | Behaviour |
+| --- | --- |
+| `GET /task-dependencies?task=<id>` | `{ blockedBy, blocking }`, completed ones included, each `{ id, content, projectId, completedAt }`. |
+| `GET /task-dependencies?task=<id>&search=<text>` | `{ tasks }`: up to 20 open tasks, not already linked, whose name contains the text. |
+| `POST /task-dependencies` `{ taskId, blockerId }` | Adds the link (`201`; `200` if it was already there). `400` for a task waiting on itself, on its own parent or sub-task, on a completed task, or past 20 blockers; `409` when the blocker already waits on the task, directly or through a chain; `404` for a task that is not the caller's. |
+| `DELETE /task-dependencies` `{ taskId, blockerId }` | Removes the link. A link that is not there is still a success. |
+
+`POST` takes the owner's structural lock (the one task moves take), so two links made at once cannot together close a loop. Chains are followed to 50 links.
+
+Every row from `GET /task-items` (each view) carries `blockedBy`, the open blockers as `[{ id, content }]`, and `isBlocking`. The filter query terms `blocked` and `blocking` match on the same conditions.
+
+Two triggers keep the history. `task_dependencies_activity` writes an `edited` event with a `blocked_by` change to the waiting task when a link is added or removed. `task_items_release_dependencies` runs when a task is completed: for each waiting task this was the last open blocker of, it writes an `unblocked_by` change; and when a repeating task's occurrence is completed it deletes the links that task blocks with, since a repeating task never gets a `completed_at`.
+
 ## Task ordering (`cookie-web-tasks`)
 
 `GET /task-items` lists a project, the Inbox or a label by `position` (migration `0062`), then `created_at`; Today by `due_date`, then `today_position` (`0063`, `NULL` last), then `position`; and a saved filter by due date with undated rows last, then `position`. A saved filter written as a query (`{ id, name, query }`, validated on `PUT /task-filters` by the parser in `taskFilterQuery.js`) is compiled to a `WHERE` fragment from its parsed tree, with `#project` terms resolved to the caller's project ids first; its page also lists sub-tasks whose parent is still open, where a rule filter and every other list return top-level tasks only. `POST /task-items/reorder` saves a drag or keyboard move as the rows in their new order rather than a midpoint between neighbours, so a move is one statement and never runs out of precision; the response lists the rows that changed with their new value.
