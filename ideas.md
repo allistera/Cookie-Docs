@@ -148,7 +148,6 @@ Show a preview before performing changes.
 ## 📅 Calendar and Tasks
 
 - **Focus Mode** — Pick a task, start a timer, silence non-essential notifications and display only related material.
-- **Daily Capacity** — Compare estimated task durations against available calendar time and warn when you're overcommitted.
 - **Task Dependencies** — Mark tasks as blocked until another task is completed.
 - **Task Templates** — Create reusable groups of tasks and subtasks for recurring processes.
 - **Travel Time** — Add preparation and travel buffers around appointments.
@@ -200,7 +199,6 @@ Show a preview before performing changes.
 | Priority | Feature                 | Estimated effort | Impact    |
 | -------- | ----------------------- | ---------------- | --------- |
 | 3        | Automation Dry Runs     | Medium           | High      |
-| 5        | Daily Capacity          | Medium           | High      |
 | 6        | Catch Me Up             | Medium           | High      |
 | 7        | Event-based Automations | High             | Very high |
 | 8        | Spaces                  | High             | Very high |
