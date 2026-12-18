@@ -65,13 +65,35 @@ Filter by person, project, date or activity type. The timeline could also help a
 
 ## 📧 Email improvements
 
-| Feature                   | What it would do                                                                                |
-| ------------------------- | ----------------------------------------------------------------------------------------------- |
-| **Attachment Comparison** | Compare two versions of an attached document and highlight changes.                             |
-| **Smart Snooze**          | Snooze until a particular person replies, a meeting ends or a related task is completed.        |
-| **Reply Coverage**        | Highlight questions in the original email that your draft hasn't answered.                      |
-| **Rule Simulator**        | Preview which existing emails a new rule would affect before enabling it.                       |
-| **Sender Cleanup**        | Show senders you routinely ignore and offer bulk archive, unsubscribe or notification controls. |
+| Feature                   | What it would do                                                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Attachment Comparison** | Compare two versions of an attached document and highlight changes. [Proposal](#attachment-comparison-proposal) below. |
+| **Smart Snooze**          | Snooze until a particular person replies, a meeting ends or a related task is completed.                               |
+| **Reply Coverage**        | Highlight questions in the original email that your draft hasn't answered.                                             |
+| **Rule Simulator**        | Preview which existing emails a new rule would affect before enabling it.                                              |
+| **Sender Cleanup**        | Show senders you routinely ignore and offer bulk archive, unsubscribe or notification controls.                        |
+
+### Attachment Comparison proposal
+
+Not started. This design was drafted in December 2026 and set aside before any code was written.
+
+**What it is for:** seeing what a correspondent changed between two drafts of a document without opening both files side by side.
+
+**How it would work:**
+
+- **Starting it:** a **Compare** button on an attachment in an open email. It offers earlier attachments from the same conversation, with a file of the same or a similar name preselected as the older version, and lets you pick any other attachment of the same kind.
+- **What you see:** a full-width panel showing the document's text once, with added text highlighted green and removed text struck through in red. It has a count of changes, next and previous change buttons, and a switch to show only the changed paragraphs.
+- **File types:** PDF, Word (`.docx`) and plain text or Markdown. Spreadsheets, images, scanned PDFs with no text layer and old `.doc` files say plainly that they cannot be compared.
+- **Scope:** wording only. Layout, fonts, images and tracked changes inside a Word file are ignored.
+- **Limits:** files over 20 MB are refused, and everything stays on the device.
+
+**What building it involves:**
+
+- Cookie-Web has no PDF or Word reader and no comparison code today, so it needs a library for each. Pulling text out of PDF and Word files is most of the work; plain text alone would be a much smaller job.
+- The web app already fetches an attachment's bytes through the signed-in API (`GET /messages/attachment-content`), so the comparison can run entirely in the browser. No Worker or database change is needed.
+- The readers are large, so they should load on demand to stay inside the bundle budgets.
+
+**Open question:** which documents matter most. If it is mainly contracts and proposals sent as Word or PDF, the design above stands. If plain text is enough, it shrinks considerably.
 
 ## ✨ AI and personalisation
 
