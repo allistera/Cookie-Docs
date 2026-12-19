@@ -478,8 +478,8 @@ A document carries a background colour and a list of custom properties, and each
 | Request | Behaviour |
 | --- | --- |
 | `GET /documents?id=<uuid>` | The document includes `color` and `properties` |
-| `GET /documents?view=page`, `?view=meta` and `?q=` | Each listed document includes `color`. `properties` is left out of lists |
-| `GET /documents?view=meta` | The metadata also includes `tagStyles`: `[{ name, icon, color }]` for the caller's styled tags |
+| `GET /documents`, `?view=page` and `?q=` | Each listed document includes `color`. `properties` is left out of lists |
+| `GET /documents?view=meta` | The metadata includes `tagStyles`: `[{ name, icon, color }]` for the caller's styled tags. The other reads do not carry it |
 | `PATCH /documents` with `color` | `#rrggbb` in lowercase, or `null` to clear it |
 | `PATCH /documents` with `properties` | Replaces the whole list |
 | `PATCH /documents` with `kind: "tag"` | Sets a tag's style: `{ kind: "tag", name, icon?, color? }` |
@@ -490,7 +490,7 @@ A property is `{ id, name, type, value }`. `id` is 1 to 64 letters, digits, `_` 
 | --- | --- |
 | `text` | A string of at most 2,000 characters |
 | `number` | A finite number, or `null` |
-| `date` | `YYYY-MM-DD`, or `null` |
+| `date` | `YYYY-MM-DD` for a real calendar date in the year 100 or later, or `null` |
 | `checkbox` | `true` or `false` |
 | `list` | At most 20 strings of at most 100 characters each |
 
