@@ -839,6 +839,23 @@ The saved file is an ordinary uploaded file: it can be renamed, moved, downloade
 
 The button is `src/components/SaveToDocumentsButton.vue` and the dialog `src/components/SaveToDocumentsDialog.vue`, which loads as its own chunk the first time it is opened; `src/lib/saveToDocuments.js` holds the copying. The browser reads the attachment the way a download does (`GET /messages/attachment-content`) and uploads it to `POST /files` with the attachment's id as `source_attachment`. [Cookie-Worker](/components/cookie-worker#uploaded-files-cookie-web-tasks) documents what the Worker records and answers, and [Operations](/operations#save-to-documents) the order to deploy in. Saving all of an email's attachments at once, and iOS, are not included.
 
+## Document properties
+
+Every document has a **Properties** panel under its title. It holds the document's tags, its background colour and any fields you add.
+
+- **Tags.** The tags that used to sit in a strip under the title. Type a tag and press Enter to add it; **×** on a chip removes it from the document.
+- **Tag icon and colour.** Clicking a tag opens a menu with an icon picker and a row of colours. The choice belongs to the tag, not to the document: it shows on that tag in every document and in the sidebar's **Tags** list, in place of the `#`.
+- **Background.** None, or one of eight colours. The colour tints the document's title and Properties panel, and its card or row in the folder browser. The tint is mixed into the page's own background, so it reads in light and dark.
+- **Your own properties.** **Add property** offers Text, Number, Date, Checkbox and List. Each has a name you can change. The **⋮** menu on a row moves it up or down, or deletes it. A property's type cannot be changed after it is added.
+- **Limits.** A document can have 30 properties. A name can be 60 characters, a text value 2,000, and a list 20 items of 100 characters each. At 30 properties or 20 list items the panel stops taking more and says why. A field stops taking characters at its length.
+- **Half-typed values.** A number or date that is not finished is stored as empty, and a date needs a four-digit year from 1000. The field keeps what was typed while it has focus.
+- **Keyboard.** A menu opens on its first item and the arrow keys walk it. Escape closes it and returns to the button that opened it. A row that has been moved keeps focus, so it can be moved again.
+- **Folding it away.** The **Properties** heading collapses the panel. That is remembered in the browser, for every document.
+- **Saving.** Properties and the background save with the rest of the document, so they are queued offline and are covered by the same conflict check. A tag's icon and colour save on their own.
+- **Not included.** Documents cannot be searched, filtered or sorted by a property. Templates and the daily note template do not carry properties, and exports leave them out. Cookie-iOS does not show them.
+
+The panel is `src/components/DocumentProperties.vue`, with `DocumentTagChip.vue` for a tag and `ColorSwatches.vue` for the colours; `src/lib/documentProperties.js` holds the types and limits and `src/lib/documentTagStyles.js` the tag styles. The colours are the label palette in `src/lib/labelPalette.js`. [Cookie-Worker](/components/cookie-worker#document-properties-cookie-web-tasks) documents the API.
+
 ## Document editing and bounded lists
 
 **Table of contents** in the "/" menu inserts a block that lists the document's headings, indented by level. It stores no content of its own: the list updates as headings change, and choosing an entry moves the caret to that heading. Markdown and HTML exports rebuild it from the headings, with anchor links.
