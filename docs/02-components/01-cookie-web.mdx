@@ -814,11 +814,30 @@ Image files show a thumbnail of their bytes in place of the icon, in both the gr
 - **Pictures from email bodies** (logos, signatures, screenshots placed in the text) are left out, because they are most of what mail carries. The **Show pictures from email bodies** checkbox lists them too, marked **Picture in email**.
 - **Download** a file from its name or its download button. A file whose contents were not stored at delivery is listed with the button disabled.
 - **Open email** (the envelope button) opens the email the file came with in the reader.
+- **Save to Documents** (the folder button) copies the file into a folder of your own; see [Save to Documents](#save-to-documents).
 - A hundred files load at a time; **Older attachments** adds the next hundred below.
 
-The folder is a view of the mailbox, not a place files are kept. Nothing is copied into Documents, so its files cannot be renamed, moved, deleted, tagged or dropped into, and they do not count as uploaded files. A file leaves the list when its email goes to Trash, and files on spam and on mail from held or blocked senders are never listed. The folder has no search box of its own; the same list can be searched from [Attach from Cookie](#attach-from-cookie). It is not on iOS.
+The folder is a view of the mailbox, not a place files are kept. Nothing is copied into Documents unless a file is saved there, so its files cannot be renamed, moved, deleted, tagged or dropped into, and they do not count as uploaded files. A file leaves the list when its email goes to Trash, and files on spam and on mail from held or blocked senders are never listed. The folder has no search box of its own; the same list can be searched from [Attach from Cookie](#attach-from-cookie). It is not on iOS.
 
 [Cookie-Worker](/components/cookie-worker#attachment-library) documents the API behind it, and [Operations](/operations#email-attachments) the order to deploy in.
+
+### Save to Documents
+
+**Save to Documents** files an email attachment into a Documents folder, as a file that remembers the email it came from. The button (a folder with an arrow) sits beside each attachment of an open email and on each row of the [Email attachments](#email-attachments) folder.
+
+- **Pick the folder.** The dialog names the file and lists the top of Documents, which is picked to begin with, then the folders. A folder with folders inside it opens and closes with its arrow. It picks an existing folder; it does not create one.
+- **Save** copies the file there. A notice says where it went (**Saved to Documents › House › Legal**), and its **Open** button goes to that folder.
+- **The email keeps its attachment.** Mail and Documents store their files apart, so the file is copied, not moved. Deleting the email later leaves the file in Documents, and deleting the file leaves the email as it was.
+- **Once per folder.** Saving the same attachment into a folder that already holds its copy says **Already saved in Documents › House › Legal** and makes no second copy. The same attachment can be saved into a different folder.
+- **Limits.** A file in Documents can be up to 25 MB. Attachments whose contents were not stored at delivery have no button. In the Email attachments folder, pictures that belong to an email's body are hidden and have no button; an open email lists them with its other attachments, and there they can be saved like any other. A dropped connection says **Cookie could not be reached. Check your connection and try again.** Closing the dialog while it saves stops the copy; if the copy was already stored, the notice still says where it went.
+
+The saved file is an ordinary uploaded file: it can be renamed, moved, downloaded and deleted like one, and it is offered by [Attach from Cookie](#attach-from-cookie) under **Files**. What it adds is the way back:
+
+- **On the file's page** (images and PDFs), a line under the name reads **From email: subject · sender · day**, the day being the reader's own. Pressing it opens that email in the reader. For a sent email the line names who it went **To**.
+- **In the folder**, the file's menu has **Open email**, which is how a file with no preview (a spreadsheet, an archive) leads back.
+- **When the email is gone**, in Trash or deleted for good, the line reads **The email this came from has been deleted.** and the menu item reads **Email deleted**. Restoring the email from Trash brings the link back after the page is reloaded. The file is asked about again when its email is opened, so an email deleted since the page loaded is reported, not opened.
+
+The button is `src/components/SaveToDocumentsButton.vue` and the dialog `src/components/SaveToDocumentsDialog.vue`, which loads as its own chunk the first time it is opened; `src/lib/saveToDocuments.js` holds the copying. The browser reads the attachment the way a download does (`GET /messages/attachment-content`) and uploads it to `POST /files` with the attachment's id as `source_attachment`. [Cookie-Worker](/components/cookie-worker#uploaded-files-cookie-web-tasks) documents what the Worker records and answers, and [Operations](/operations#save-to-documents) the order to deploy in. Saving all of an email's attachments at once, and iOS, are not included.
 
 ## Document properties
 

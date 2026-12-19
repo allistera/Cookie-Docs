@@ -130,6 +130,18 @@ Attaching itself does not depend on those two Workers. An email attachment goes 
 
 To check it after the rollout, start a message, choose **Attach**, then **From Cookie**. Search **Email attachments** for part of a sender's name and confirm only their files are listed, search **Files** for a file kept inside a folder and confirm it is found, tick one of each and a document, and press **Attach**. The message should show three attachments, the document as a PDF, and the email they are sent in should carry all three.
 
+### Save to Documents
+
+Save to Documents needs migration `0135_document_file_source.sql` and no new secret. Roll it out in this order:
+
+1. Merge the Cookie-Worker change and wait for **Migrate Database** to succeed. `cookie-web-tasks` names the two new columns in every read of `document_files`, so a Worker deployed before the migration fails every file list.
+2. Deploy `cookie-web-tasks`.
+3. Let Vercel publish the client.
+
+A client published before the Worker is deployed shows the button, and saving fails in the dialog with **Unexpected or duplicate multipart field**, because the older Worker refuses the field it does not know. Nothing is stored. Files uploaded before the rollout have no source and behave as before.
+
+To check it after the rollout, open an email with an attachment, press **Save to Documents** beside the file, pick a folder and press **Save**. The notice should name the folder, **Open** should show the file there, and the file's page (or its menu) should lead back to the email. Saving the same attachment into the same folder again should say it is already saved.
+
 ### Email Expiry
 
 Roll out in this order: apply migration `0132` (merging to Cookie-Worker's `main` runs it), deploy `cookie-web-messages`, `cookie-web-emails` and `mail-app-ingest`, then let Vercel publish the client. `cookie-web-messages` and `mail-app-ingest` name what the migration adds, so neither goes out before it. If the client is published first, **Settings → Email Expiry** says it could not load and no email shows a notice; nothing else is affected.
