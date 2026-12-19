@@ -479,13 +479,29 @@ Files uploaded to Documents are handled by `cookie-web-tasks` under `/files`. By
 | --- | --- |
 | `GET /files?folder=<uuid\|root>` | Lists the caller's files in one folder |
 | `GET /files?q=<words>` | Searches the caller's files in every folder: those whose name contains the words, whatever their case, newest first. Returns at most 100 with `truncated: true` when there are more. `q` with `folder` is a `400` |
-| `POST /files` | `multipart/form-data` with `file` and optional `folder`. The declared `Content-Length` is checked before the body is read; the object is written first and removed again if the metadata insert fails |
+| `POST /files` | `multipart/form-data` with `file` and optional `folder` and `source_attachment`. The declared `Content-Length` is checked before the body is read; the object is written first and removed again if the metadata insert fails |
 | `GET /files/:id` | Metadata for one owned file |
 | `GET /files/:id/content` | The bytes, served `inline` only for sniffed JPEG, PNG, GIF, WebP, and PDF, otherwise as an `attachment`, always with `nosniff` |
 | `PATCH /files/:id` | Rename, or move to another owned folder or the root |
 | `DELETE /files/:id` | Deletes the row, then the object; a failed object delete is reported to Sentry, not surfaced |
 
 Without the `FILES` binding the upload route answers `503`, so a Worker deployed before the bucket exists degrades cleanly.
+
+`source_attachment` is the id of an email attachment, sent by Cookie-Web's [Save to Documents](/components/cookie-web#save-to-documents). The browser uploads the attachment's bytes as the `file`; the Worker records where they came from in `document_files.source_attachment_id` and `source_message_id` (migration `0135`).
+
+- The attachment must belong to the caller's own mail. Any other id is a `404` (**Attachment not found**) and a malformed one a `400`, before a byte is stored.
+- The same attachment is kept once per folder. A second save into that folder is a `409` with `{ "error": "Already saved there", "file": {...} }`, the file being the copy already there.
+- `source_message_id` references `messages` with `ON DELETE SET NULL`, so deleting an email for good leaves the file. `source_attachment_id` is a plain value that outlives its attachment row, which is how a file is still known to have come from mail.
+
+Every file these routes answer with carries `source_email`:
+
+| Value | Meaning |
+| --- | --- |
+| `null` | The file came from no email |
+| `{ "deleted": true }` | Its email is in Trash or has been deleted for good |
+| `{ message_id, subject, from_name, from_address, sent_to, sent_at, is_sent, is_unread, is_starred, is_archived }` | Its email, in enough detail to name it and open it in the reader. `sent_to` is the `To` recipients of a sent email and empty for a received one |
+
+The emails are read in one further query, and only when a file in the answer has one. The Worker does not compare the uploaded bytes with the attachment's: both belong to the same person, and the link is a record of where a file was saved from, not a guarantee the two stay identical.
 
 ## Message threads and labels
 
