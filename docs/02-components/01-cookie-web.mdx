@@ -567,6 +567,34 @@ Drafts, Send Later and an undone send keep all three lines. The Sent copy stores
 
 The lines are `src/components/ComposerCopies.vue`, shared by `ComposerWindow.vue` and the reply box in `TraditionalInboxView.vue` (which loads it as its own chunk). The browser sends `cc` and `bcc` to `POST /send` on `cookie-web-send` only when someone is on them. [Cookie-Worker](/components/cookie-worker#cc-and-bcc-recipients) documents the API side, and [Operations](/operations#cc-and-bcc) the order to deploy in.
 
+## Attach from Cookie
+
+**Attach**, in the composer and in the reply under an open email, opens a menu with two choices. **From this device** is the file picker. **From Cookie** opens a picker over what is already in Cookie, so nothing has to be downloaded first and attached again.
+
+The picker has three tabs and one search box:
+
+| Tab | Lists | What is attached |
+| --- | --- | --- |
+| **Files** | Files uploaded to Documents, in the folder tree | A copy of the file |
+| **Email attachments** | Every file received or sent, as in the [Email attachments](#email-attachments) folder, with **All**, **Received** and **Sent** | The same file, from the email it came with |
+| **Documents** | Documents, in the same folder tree | A PDF of the document as it is at that moment |
+
+- **Folders** open and close as they do in the Documents sidebar. A folder opened under Files is open under Documents too.
+- **Search** looks through the whole of the open tab, not only what is on screen: uploaded files by name, email attachments by file name, subject or person, and documents by the words in their title and text. Results are one list, and each file or document says which folder it is in. A file search shows the 100 newest matches and says so when there are more.
+- **Tick** as many as needed, across tabs and searches, then press **Attach**. Each one becomes an ordinary attachment on the message, removed with its cross like any other.
+- **One email carries 20 files and 20 MB.** The bottom of the picker counts what is ticked against what the message already carries, and **Attach** is off when it would not fit.
+- **Greyed out** rows cannot be attached and say why: **Larger than 20 MB**, **Empty file**, **Not stored** (an email attachment whose contents were not kept at delivery) or **Already attached**.
+
+Nothing that is attached this way changes where it came from:
+
+- An **email attachment** is attached where it is. Nothing is copied, and removing it from the message, or discarding the message, leaves the original email as it was.
+- A **file** is copied. The file in Documents stays there, and later changes to it do not reach the copy.
+- A **document** is attached as `Title.pdf`, made by the same exporter as **Export PDF**. It is the document as it was when **Attach** was pressed: a document open in the editor is saved first, and later edits do not change the attachment. If that save fails the PDF is not made, and the message says which file could not be attached.
+
+Files and PDFs are copied while the button reads **Uploading…**, and Send waits for them. If one cannot be read or made, a message names it and the others are still attached. A PDF has no size until it is made, so the 20 MB total is checked for it when the message is sent.
+
+The menu is `src/components/AttachMenu.vue` and the picker `src/components/AttachFromCookieDialog.vue`, which loads as its own chunk the first time it is opened; `src/lib/cookieAttachments.js` holds the rules. Email attachments go on the message by id, which `cookie-web-drafts` and `cookie-web-send` already accept. Files and PDFs are read in the browser (`GET /files/:id/content`, `GET /documents?id=`) and sent to `POST /send/attachments` like a file from the device. [Cookie-Worker](/components/cookie-worker#attachment-library) documents the two searches, and [Operations](/operations#attach-from-cookie) the order to deploy in. The picker is not on iOS.
+
 ## Smart Send Checks
 
 Pressing Send, or choosing a time for Send Later, first looks over the message. If something seems wrong it is held, and a **Check before sending** panel lists why. **Keep editing** (or Escape) returns to the message and **Send anyway** (**Schedule anyway** for Send Later) lets it go. A warning disappears as soon as its cause is put right. The composer and the reply box both do this.
@@ -788,7 +816,7 @@ Image files show a thumbnail of their bytes in place of the icon, in both the gr
 - **Open email** (the envelope button) opens the email the file came with in the reader.
 - A hundred files load at a time; **Older attachments** adds the next hundred below.
 
-The folder is a view of the mailbox, not a place files are kept. Nothing is copied into Documents, so its files cannot be renamed, moved, deleted, tagged or dropped into, and they do not count as uploaded files. A file leaves the list when its email goes to Trash, and files on spam and on mail from held or blocked senders are never listed. The list is not searchable yet, and it is not on iOS.
+The folder is a view of the mailbox, not a place files are kept. Nothing is copied into Documents, so its files cannot be renamed, moved, deleted, tagged or dropped into, and they do not count as uploaded files. A file leaves the list when its email goes to Trash, and files on spam and on mail from held or blocked senders are never listed. The folder has no search box of its own; the same list can be searched from [Attach from Cookie](#attach-from-cookie). It is not on iOS.
 
 [Cookie-Worker](/components/cookie-worker#attachment-library) documents the API behind it, and [Operations](/operations#email-attachments) the order to deploy in.
 

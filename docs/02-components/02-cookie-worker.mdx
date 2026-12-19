@@ -478,6 +478,7 @@ Files uploaded to Documents are handled by `cookie-web-tasks` under `/files`. By
 | Route | Behaviour |
 | --- | --- |
 | `GET /files?folder=<uuid\|root>` | Lists the caller's files in one folder |
+| `GET /files?q=<words>` | Searches the caller's files in every folder: those whose name contains the words, whatever their case, newest first. Returns at most 100 with `truncated: true` when there are more. `q` with `folder` is a `400` |
 | `POST /files` | `multipart/form-data` with `file` and optional `folder`. The declared `Content-Length` is checked before the body is read; the object is written first and removed again if the metadata insert fails |
 | `GET /files/:id` | Metadata for one owned file |
 | `GET /files/:id/content` | The bytes, served `inline` only for sniffed JPEG, PNG, GIF, WebP, and PDF, otherwise as an `attachment`, always with `nosniff` |
@@ -570,6 +571,7 @@ A confirmed unsubscribe (`status: unsubscribed` from the one-click, `mailto:` or
 | --- | --- |
 | `direction=received` or `direction=sent` | Keeps one side of the mailbox; absent lists both. Any other value is a `400`. |
 | `embedded=1` | Also lists pictures that belong to an email's body. |
+| `q=<words>` | Keeps the files whose name, email subject or correspondent contains the words, whatever their case. It combines with the other three. |
 | `before=<nextCursor>` | The next page. Pages hold 100 files; `nextCursor` is `null` on the last one. A malformed cursor is a `400`. |
 
 Nothing is stored for the library. A sent message keeps its files in `attachments` like a received one, so the list is one read over `attachments` and `messages`, with `messages.is_sent` giving the direction. Trash, confirmed spam and mail that is held or blocked by sender screening are left out. `id` is the id `GET /messages/attachment-content?id=` downloads: it streams the bytes with a `Content-Disposition` carrying the original filename, and Cookie-Web saves them under that name. Blob pathnames are anonymous (`mail-attachments/<hash>/<index>`), so the signed Blob URL that `GET /messages/attachment?id=` still issues saves a file as its index, such as `1`, with no extension; `downloadable` is `false` for a file whose bytes were not stored at delivery. The private Blob URL never leaves the Worker. `correspondent` is the sender of a received file or the first `To` recipient of a sent one, with `others` counting the remaining `To` recipients, and is `null` when the mail names nobody. `unread`, `starred` and `archived` describe the email, so the client can open it from the list in the state it is in.
@@ -577,6 +579,8 @@ Nothing is stored for the library. A sent message keeps its files in `attachment
 `embedded` is read from the mail rather than recorded at delivery: an image on a message whose HTML shows a `cid:` picture (`src="cid:…"` or `url(cid:…)`). Ingest does not keep which parts were inline, so every image of such a message is treated as part of its body, including a photo attached to an email that also has a logo in its signature; `embedded=1` lists them all. The body is only examined for image attachments. On the production mailbox (about 570 attachments) the read takes about 40 ms.
 
 The cursor is `<sent_at>|<attachment id>` with the timestamp in microseconds, bound as text so that postgres.js does not round it to milliseconds and skip or repeat a row.
+
+`q` is matched as one phrase, not word by word, after trimming and cutting to 100 characters; `%`, `_` and a backslash in it are matched literally (`shared/like-pattern.js`, which `GET /files?q=` uses too). The correspondent is the sender's name and address for received mail and the `To` recipients' for sent mail, so a search never matches on the mailbox owner's own name. A blank `q` is no search. Cookie-Web's [Attach from Cookie](/components/cookie-web#attach-from-cookie) picker is what sends it.
 
 ## Automations (`cookie-web-automations`)
 
