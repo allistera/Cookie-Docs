@@ -471,6 +471,35 @@ A task's discussion thread lives in `task_comments` (migration `0096`) and is se
 
 Text in document blocks is Editor.js inline HTML. Before `cookie-web-tasks` stores blocks, it reduces that HTML to basic inline formatting: `b`, `strong`, `i`, `em`, `u`, `s`, `del`, `code`, `a` and `br`, with `href` as the only attribute a link keeps, and only for `http`, `https` and `mailto` links. Every other tag and attribute is removed rather than rejected, so the save still succeeds; `script`, `style` and similar elements go with their content, and relative or `#` links lose their `href`. This covers every writer: document and template saves, `PATCH` of a document's blocks, the daily note seed and the MCP server's document tools, which save through the same routes. It applies to paragraph, header and list text and to image captions; other block types pass through unchanged. The rules match the browser's allow-list in Cookie-Web (`src/lib/documentExport.js`), which still cleans rows written before this check when it shows them. The code is `src/inlineHtml.js`.
 
+## Document properties (`cookie-web-tasks`)
+
+A document carries a background colour and a list of custom properties, and each document tag can have an icon and a colour. Migration `0136` adds the storage (see the [data model](/data-model)).
+
+| Request | Behaviour |
+| --- | --- |
+| `GET /documents?id=<uuid>` | The document includes `color` and `properties` |
+| `GET /documents`, `?view=page` and `?q=` | Each listed document includes `color`. `properties` is left out of lists |
+| `GET /documents?view=meta` | The metadata includes `tagStyles`: `[{ name, icon, color }]` for the caller's styled tags. The other reads do not carry it |
+| `PATCH /documents` with `color` | `#rrggbb` in lowercase, or `null` to clear it |
+| `PATCH /documents` with `properties` | Replaces the whole list |
+| `PATCH /documents` with `kind: "tag"` | Sets a tag's style: `{ kind: "tag", name, icon?, color? }` |
+
+A property is `{ id, name, type, value }`. `id` is 1 to 64 letters, digits, `_` or `-`, unique within the document. `name` is trimmed and at most 60 characters. The value depends on `type`:
+
+| `type` | `value` |
+| --- | --- |
+| `text` | A string of at most 2,000 characters |
+| `number` | A finite number, or `null` |
+| `date` | `YYYY-MM-DD` for a real calendar date in the year 100 or later, or `null` |
+| `checkbox` | `true` or `false` |
+| `list` | At most 20 strings of at most 100 characters each |
+
+A list of more than 30 properties, or one with an invalid property, is refused with HTTP `400` and nothing is stored. Keys other than the four above are dropped. `properties` and `color` take part in the `updatedAt` conflict check like the document's other fields (`src/documentProperties.js`).
+
+In a tag style, a key that is left out keeps its stored value and `null` clears it. `icon` follows the document icon rule: an emoji or `ms:<icon_name>`. A style with neither an icon nor a colour is deleted. The response is `{ tag: { name, icon, color } }`. Two saves of one tag are applied one after the other, so a change to the icon and a change to the colour made at the same moment both survive (`src/documentTagStyles.js`).
+
+Cookie MCP's `cookie_get_document` returns `color` and `properties`, and `cookie_update_document` accepts both. Tag styles have no MCP tool.
+
 ## Uploaded files (`cookie-web-tasks`)
 
 Files uploaded to Documents are handled by `cookie-web-tasks` under `/files`. Bytes go to the private R2 bucket `cookie-files` (binding `FILES`); metadata goes to `document_files`. Any MIME type is accepted up to 25 MB, with 60 uploads per user per minute.

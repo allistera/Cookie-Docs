@@ -245,7 +245,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 ## 📄 Documents and knowledge
 
-- **Properties** - Edit the documents properties inside a nice looking UI at the top, which also supports background colors, changing icons for notes and tags.
 - **Backlinks** — Link documents, emails, tasks and events using `[[...]]` references.
 - **Web Clipper** — Save articles, selected text and webpages directly into Cookie Documents.
 - **Document Version History** — Browse changes, compare revisions and restore previous versions.
