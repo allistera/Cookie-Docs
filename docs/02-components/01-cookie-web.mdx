@@ -833,9 +833,9 @@ The folder is a view of the mailbox, not a place files are kept. Nothing is copi
 
 The saved file is an ordinary uploaded file: it can be renamed, moved, downloaded and deleted like one, and it is offered by [Attach from Cookie](#attach-from-cookie) under **Files**. What it adds is the way back:
 
-- **On the file's page** (images and PDFs), a line under the name reads **From email: subject · sender · day**. Pressing it opens that email in the reader. For a sent email the line names who it went **To**.
+- **On the file's page** (images and PDFs), a line under the name reads **From email: subject · sender · day**, the day being the reader's own. Pressing it opens that email in the reader. For a sent email the line names who it went **To**.
 - **In the folder**, the file's menu has **Open email**, which is how a file with no preview (a spreadsheet, an archive) leads back.
-- **When the email is gone**, in Trash or deleted for good, the line reads **The email this came from has been deleted.** and the menu item reads **Email deleted**. Restoring the email from Trash brings the link back.
+- **When the email is gone**, in Trash or deleted for good, the line reads **The email this came from has been deleted.** and the menu item reads **Email deleted**. Restoring the email from Trash brings the link back. The file is asked about again when its email is opened, so an email deleted since the page loaded is reported, not opened.
 
 The button is `src/components/SaveToDocumentsButton.vue` and the dialog `src/components/SaveToDocumentsDialog.vue`, which loads as its own chunk the first time it is opened; `src/lib/saveToDocuments.js` holds the copying. The browser reads the attachment the way a download does (`GET /messages/attachment-content`) and uploads it to `POST /files` with the attachment's id as `source_attachment`. [Cookie-Worker](/components/cookie-worker#uploaded-files-cookie-web-tasks) documents what the Worker records and answers, and [Operations](/operations#save-to-documents) the order to deploy in. Saving all of an email's attachments at once, and iOS, are not included.
 
