@@ -138,7 +138,7 @@ Save to Documents needs migration `0135_document_file_source.sql` and no new sec
 2. Deploy `cookie-web-tasks`.
 3. Let Vercel publish the client.
 
-A client published before the Worker is deployed shows the button, and saving fails in the dialog with **Invalid multipart body**, because the older Worker refuses the field it does not know. Nothing is stored. Files uploaded before the rollout have no source and behave as before.
+A client published before the Worker is deployed shows the button, and saving fails in the dialog with **Unexpected or duplicate multipart field**, because the older Worker refuses the field it does not know. Nothing is stored. Files uploaded before the rollout have no source and behave as before.
 
 To check it after the rollout, open an email with an attachment, press **Save to Documents** beside the file, pick a folder and press **Save**. The notice should name the folder, **Open** should show the file there, and the file's page (or its menu) should lead back to the email. Saving the same attachment into the same folder again should say it is already saved.
 
