@@ -490,7 +490,7 @@ Without the `FILES` binding the upload route answers `503`, so a Worker deployed
 `source_attachment` is the id of an email attachment, sent by Cookie-Web's [Save to Documents](/components/cookie-web#save-to-documents). The browser uploads the attachment's bytes as the `file`; the Worker records where they came from in `document_files.source_attachment_id` and `source_message_id` (migration `0135`).
 
 - The attachment must belong to the caller's own mail. Any other id is a `404` (**Attachment not found**) and a malformed one a `400`, before a byte is stored.
-- The same attachment is kept once per folder. A second save into that folder is a `409` with `{ "error": "Already saved there", "file": {...} }`, the file being the copy already there.
+- The same attachment is kept once per folder. A second save into that folder is a `409` with `{ "error": "Already saved there", "file": {...} }`, the file being the copy already there. Two saves that overlap are taken one at a time, under a transaction-scoped advisory lock for the attachment, so the one that arrives second gets the same `409` and its bytes are removed again. There is no unique index, because one would also refuse a move, or the delete of a folder, that brings two copies together.
 - `source_message_id` references `messages` with `ON DELETE SET NULL`, so deleting an email for good leaves the file. `source_attachment_id` is a plain value that outlives its attachment row, which is how a file is still known to have come from mail.
 
 Every file these routes answer with carries `source_email`:
