@@ -730,6 +730,32 @@ Turns the notes in a document into suggested tasks, decisions and follow-up emai
 
 The panel is `src/components/MeetingFollowThrough.vue`; `src/lib/meetingFollowThrough.js` holds the request, the contact matching and the writing of decisions into the blocks. The suggestions come from `cookie-web-ai` at [`POST /meeting-follow-through`](/ai-features#meeting-follow-through). A task remembers its notes in `task_items.source_document_id` (migration `0134`).
 
+## Document links and backlinks
+
+Typing `[[` in a document links it to a document, an email, a task or a calendar event, and every linked item lists the documents that mention it.
+
+- **Linking.** In a paragraph, heading or list item, `[[` followed by at least two characters opens a list at the caret of up to eight matches, grouped as Documents, Emails, Tasks and Events. Nothing is searched below two characters. It does not open in code blocks, tables, kanban or Excalidraw blocks, or outside documents. Arrow keys move, **Enter** or **Tab** inserts, **Esc** closes and leaves the typed text, and typing `]]` closes it. Choosing a row replaces `[[query` with a link carrying the item's title, followed by a space.
+- **Where matches come from.** Documents, emails and open tasks come from a keyword search (`GET /search?scope=all&mode=keyword`, debounced 150 ms, never the AI search), leaving out the document being edited. Events are matched by title in the browser, from a window of 90 days either side of today fetched on the first `[[` of an editing session. Older responses are dropped, so results never lag behind what was typed.
+- **Chips.** A link to a Cookie item shows as a chip with a type icon. Click it to open the item; a modifier-click opens a new tab. A task link carries only the task's id, so it still opens after the task moves to another project. An event link points at one occurrence, not the whole series.
+- **Deleted items.** When a document opens, its links are checked and a chip whose document, email, task or Cookie event is gone is greyed out. Clicking it shows **This item no longer exists** instead of navigating. Google Calendar and subscribed-feed events cannot be checked, so they always count as existing.
+- **Linked from.** A document lists the other documents that link to it, under **Linked from** at the bottom of the editor.
+- **Mentioned in.** An open email, a task's panel and an existing event's dialog list the documents that link to them under **Mentioned in**. For an event it is that occurrence only. A row shows the document's emoji and current title, and opens the document.
+- **No empty state.** Neither section shows when there is nothing to list or the request fails.
+- **Renaming.** A chip keeps the title it was inserted with, even when the target is renamed; **Linked from** and **Mentioned in** show live titles.
+- **Export.** Markdown, HTML and PDF export turn these links into their plain title text, since the addresses mean nothing outside Cookie. Links to other websites are unchanged.
+- **Elsewhere.** Cookie-iOS and Cookie-Desktop show a stored link as an ordinary link, with no chip and no **Mentioned in**.
+
+A link is an ordinary `<a href>` whose address is one of four in-app shapes, so it survives the editor's and the Worker's sanitisers:
+
+| Links to | `href` |
+|----------|--------|
+| Document | `/documents/<uuid>` |
+| Email | `/inbox?open=<uuid>` |
+| Task | `/tasks?task=<id>` |
+| Event | `/calendar?date=<YYYY-MM-DD>&event=<id>` |
+
+The popup and the two sections load as their own chunks. The shared recogniser is `src/lib/documentLinks.js`, matched by one in `cookie-web-tasks`. [Cookie-Worker](/components/cookie-worker#document-links-cookie-web-tasks) documents the index and the two reads, and the [data model](/data-model) the `document_links` table.
+
 ## Tasks and unified search
 
 Cookie's Tasks app stores user-authored work separately from the overnight enricher's email-derived `tasks` rows. It supports a static Inbox, Today (including overdue work), nested projects, editable task details, completion, reassignment, due dates, Todoist-style priorities (P1 most urgent through P4 default, shown as coloured flags in the panel and coloured completion circles in the list), and subtasks through the task panel.
