@@ -484,6 +484,8 @@ A document can link to other documents, emails, tasks and calendar events with i
 
 Document and email ids are UUIDs. Task and event ids are 1 to 512 characters after decoding, with no whitespace, control characters, `/`, `\`, `<`, `>`, `"`, `'` or backticks, and are written with `encodeURIComponent`. For an event, `event` is the occurrence id exactly as the calendar list returns it, and `date` is that occurrence's date. Any other relative `href`, such as `//evil.com/...`, a path with `..`, or extra query parameters, is dropped. Links to other websites are unaffected.
 
+One parser, `shared/documentLinks.js`, recognises these hrefs and returns `{ type, id, date? }`. The sanitiser (`src/inlineHtml.js`) and the link index both use it, so what is kept and what is indexed cannot disagree. Cookie-Web has a matching copy in `src/lib/documentLinks.js`.
+
 Every write of a document's `blocks` (create, update, duplicate or template, the daily note seed, a conflict copy, and the MCP and AI document tools, which use the same routes) rebuilds that document's rows in `document_links` in the same transaction, so a change saved from the offline outbox is indexed too. Links to the document itself are dropped, repeats collapse to one row, and at most 500 links are kept per document. Both reads are bearer-authenticated and owner-scoped.
 
 | Request | Response |
