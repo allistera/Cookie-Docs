@@ -524,6 +524,38 @@ In a tag style, a key that is left out keeps its stored value and `null` clears 
 
 Cookie MCP's `cookie_get_document` returns `color` and `properties`, and `cookie_update_document` accepts both. Tag styles have no MCP tool.
 
+## Document version history (`cookie-web-tasks`)
+
+A version is a snapshot of a document's previous title, emoji, background colour and blocks. Tags, properties, star and folder are not versioned, and templates and the daily note template have none. The user-facing side is in [Cookie-Web](/components/cookie-web#document-version-history). Migration `0139` adds the storage (see the [data model](/data-model)).
+
+**Sources.** Each document records the source of its latest content write, in `content_source`: `you`, `ai`, `connector` or `restore`. A request is `connector` when it arrives through the `Internal` service binding, which `cookie-mcp` and Automations use (detected with `internalCaller()`; a browser cannot enter that scope, and it wins over the body). Otherwise `PATCH /documents` accepts an optional `source` of `you` (the default) or `ai`, which Cookie-Web sends for accepted AI proposals; anything else, including `null`, is `400` with `source must be 'you' or 'ai'` before any query. A restore is `restore`. A content write is any `PATCH /documents` with `title`, `blocks`, `emoji` or `color`. It sets `content_updated_at` and `content_source`; a write to tags, properties, star or folder does not, so those never start a new session.
+
+**Capture rule.** `updateDocument` already locks the row `FOR UPDATE`. Inside that transaction, before the `UPDATE`, it copies the document's current state into `document_versions` (an `INSERT ... SELECT`, so blocks never travel to the Worker) when any of these holds:
+
+- the write's source is not `you`: an accepted AI proposal, a connector write or a restore always snapshot the previous state;
+- the previous `content_source` was not `you`, so the AI's or connector's result is kept as its own version before the owner writes over it;
+- the previous content write was 10 minutes or more ago on the database's clock, which ends an editing session.
+
+The version's `source` is the previous `content_source`, and its `edited_at` is the previous `COALESCE(content_updated_at, updated_at)`, so the list shows when that state was last edited rather than when it was overwritten. A snapshot is skipped when it is identical to the latest version, or when the state is blank: no blocks and either no title or a body never edited since creation. The create-then-fill flows of the AI document, the connector and the daily note seed therefore leave no empty first version. A write rejected by the `updatedAt` conflict check (`409`) rolls the transaction back, so it leaves no version behind.
+
+**Retention.** Pruned on every insert, for that document, in the same transaction, by `edited_at`: every version under 30 days old is kept; from 30 days to a year only the latest version of each UTC calendar day; older than a year, none. A named version is never pruned.
+
+| Request | Response |
+| --- | --- |
+| `GET /documents/versions?document=<id>` | `200 { versions: VersionRow[] }`, newest first, without blocks, at most 1,000. `404 { error: "Document not found" }` |
+| `GET /documents/versions?id=<versionId>` | `200 { version: VersionRow & { blocks } }`. `404 { error: "Version not found" }` |
+| `POST /documents/versions` `{ document, name }` | Names the current state. `201 { version }`. `400 { error: "A name of 1 to 100 characters is required" }`, `404 { error: "Document not found" }` (also for a malformed id) |
+| `PATCH /documents/versions` `{ id, name }` | Renames. `name` of `null`, `''` or blanks clears it. `200 { version }`. `400` for a missing or over-long name, `404 { error: "Version not found" }` (also for a malformed id) |
+| `POST /documents/versions/restore` `{ id }` | `200 { document }` with the document's fields and its blocks. `400 { error: "A valid id is required" }` for a missing or malformed id, `404 { error: "Version not found" }` |
+
+`VersionRow` is `{ id, document_id, title, emoji, color, source, name, edited_at }`. The first read, with neither or both parameters or a malformed id, is `400 { error: "Pass document or id" }`. Any other method on `/documents/versions` is `405` with `Allow: GET, POST, PATCH`, and on `/documents/versions/restore` with `Allow: POST`. All five are bearer-authenticated and scoped to the caller: another user's document or version is `404` on every endpoint and nothing about it is revealed. A name is counted in code points, so 100 emoji fit.
+
+Naming first looks at the latest version: if it holds exactly the current state and is unnamed, that row is named and no duplicate is saved. Otherwise the current state is saved with the name, even if it is blank or equals an older version. Both happen with the document row locked.
+
+Restore reads the version, then calls `updateDocument` with `source: 'restore'` and no `updatedAt` guard: anything another tab wrote since is itself in the snapshot taken first. It is a normal write, so block sanitising and `normalizeBlocks`, `content_text`, the daily note event sync, the document link index, Meilisearch sync and the documents workspace revision all run as for an edit. If the current state already equals the latest version (for example it was just named), no second copy is made; it is still in the list. Cookie MCP's `cookie_update_document` writes through the same path, so its edits are versions labelled `connector`; the connector has no tool for the history itself.
+
+The code is `src/documentVersions.js`, with the capture decision in `src/documents.js`.
+
 ## Uploaded files (`cookie-web-tasks`)
 
 Files uploaded to Documents are handled by `cookie-web-tasks` under `/files`. Bytes go to the private R2 bucket `cookie-files` (binding `FILES`); metadata goes to `document_files`. Any MIME type is accepted up to 25 MB, with 60 uploads per user per minute.
