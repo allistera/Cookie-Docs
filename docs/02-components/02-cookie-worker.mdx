@@ -469,7 +469,31 @@ A task's discussion thread lives in `task_comments` (migration `0096`) and is se
 
 ## Document block HTML (`cookie-web-tasks`)
 
-Text in document blocks is Editor.js inline HTML. Before `cookie-web-tasks` stores blocks, it reduces that HTML to basic inline formatting: `b`, `strong`, `i`, `em`, `u`, `s`, `del`, `code`, `a` and `br`, with `href` as the only attribute a link keeps, and only for `http`, `https` and `mailto` links. Every other tag and attribute is removed rather than rejected, so the save still succeeds; `script`, `style` and similar elements go with their content, and relative or `#` links lose their `href`. This covers every writer: document and template saves, `PATCH` of a document's blocks, the daily note seed and the MCP server's document tools, which save through the same routes. It applies to paragraph, header and list text and to image captions; other block types pass through unchanged. The rules match the browser's allow-list in Cookie-Web (`src/lib/documentExport.js`), which still cleans rows written before this check when it shows them. The code is `src/inlineHtml.js`.
+Text in document blocks is Editor.js inline HTML. Before `cookie-web-tasks` stores blocks, it reduces that HTML to basic inline formatting: `b`, `strong`, `i`, `em`, `u`, `s`, `del`, `code`, `a` and `br`, with `href` as the only attribute a link keeps, and only for `http`, `https` and `mailto` links. Every other tag and attribute is removed rather than rejected, so the save still succeeds; `script`, `style` and similar elements go with their content, and relative or `#` links lose their `href`, except the four in-app link shapes in [Document links](#document-links-cookie-web-tasks). This covers every writer: document and template saves, `PATCH` of a document's blocks, the daily note seed and the MCP server's document tools, which save through the same routes. It applies to paragraph, header and list text and to image captions; other block types pass through unchanged. The rules match the browser's allow-list in Cookie-Web (`src/lib/documentExport.js`), which still cleans rows written before this check when it shows them. The code is `src/inlineHtml.js`.
+
+## Document links (`cookie-web-tasks`)
+
+A document can link to other documents, emails, tasks and calendar events with in-app anchors (see [Cookie-Web](/components/cookie-web#document-links-and-backlinks)). The sanitiser keeps a relative `href` only when it is exactly one of these shapes, with the ids limited to the characters real ids use:
+
+| Type | `href` |
+|------|--------|
+| `document` | `/documents/<uuid>` |
+| `email` | `/inbox?open=<uuid>` |
+| `task` | `/tasks?task=<id>` |
+| `event` | `/calendar?date=<YYYY-MM-DD>&event=<id>` |
+
+Document and email ids are UUIDs. Task and event ids are 1 to 512 characters after decoding, with no whitespace, control characters, `/`, `\`, `<`, `>`, `"`, `'` or backticks, and are written with `encodeURIComponent`. For an event, `event` is the occurrence id exactly as the calendar list returns it, and `date` is that occurrence's date. Any other relative `href`, such as `//evil.com/...`, a path with `..`, or extra query parameters, is dropped. Links to other websites are unaffected.
+
+One parser, `shared/documentLinks.js`, recognises these hrefs and returns `{ type, id, date? }`. The sanitiser (`src/inlineHtml.js`) and the link index both use it, so what is kept and what is indexed cannot disagree. Cookie-Web has a matching copy in `src/lib/documentLinks.js`.
+
+Every write of a document's `blocks` (create, update, duplicate or template, a conflict copy, and the MCP and AI document tools, which use the same routes) rebuilds that document's rows in `document_links` in the same transaction, so a change saved from the offline outbox is indexed too. Links to the document itself are dropped, repeats collapse to one row, and at most 500 links are kept per document. Both reads are bearer-authenticated and owner-scoped.
+
+| Request | Response |
+|---------|----------|
+| `GET /documents/links?type=<document\|email\|task\|event>&id=<id>` | `{ mentions: [{ documentId, title, emoji, updatedAt }] }`: the owner's documents that link to the target, newest `updatedAt` first, at most 50. For an event, `id` is the occurrence id and matches exactly. An unknown `type` or a missing `id` is `400` |
+| `GET /documents/links?document=<uuid>` | `{ links: [{ type, id, date, exists, projectId }] }`: the document's outgoing links. `exists` is checked against the owner's documents, emails, tasks and Cookie calendar events (an event's Cookie id is taken from its occurrence id); Google events report `true`. Subscribed-calendar events are not offered by `[[` (their ids change on every sync), so they are not expected here. `date` is set for events and `null` otherwise. `projectId` is a task's current project, `null` for the Inbox and for other types. A document the caller does not own is `404` |
+
+The table is `document_links` (migration `0137`).
 
 ## Document properties (`cookie-web-tasks`)
 
