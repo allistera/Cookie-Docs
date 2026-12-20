@@ -486,12 +486,12 @@ Document and email ids are UUIDs. Task and event ids are 1 to 512 characters aft
 
 One parser, `shared/documentLinks.js`, recognises these hrefs and returns `{ type, id, date? }`. The sanitiser (`src/inlineHtml.js`) and the link index both use it, so what is kept and what is indexed cannot disagree. Cookie-Web has a matching copy in `src/lib/documentLinks.js`.
 
-Every write of a document's `blocks` (create, update, duplicate or template, the daily note seed, a conflict copy, and the MCP and AI document tools, which use the same routes) rebuilds that document's rows in `document_links` in the same transaction, so a change saved from the offline outbox is indexed too. Links to the document itself are dropped, repeats collapse to one row, and at most 500 links are kept per document. Both reads are bearer-authenticated and owner-scoped.
+Every write of a document's `blocks` (create, update, duplicate or template, a conflict copy, and the MCP and AI document tools, which use the same routes) rebuilds that document's rows in `document_links` in the same transaction, so a change saved from the offline outbox is indexed too. Links to the document itself are dropped, repeats collapse to one row, and at most 500 links are kept per document. Both reads are bearer-authenticated and owner-scoped.
 
 | Request | Response |
 |---------|----------|
 | `GET /documents/links?type=<document\|email\|task\|event>&id=<id>` | `{ mentions: [{ documentId, title, emoji, updatedAt }] }`: the owner's documents that link to the target, newest `updatedAt` first, at most 50. For an event, `id` is the occurrence id and matches exactly. An unknown `type` or a missing `id` is `400` |
-| `GET /documents/links?document=<uuid>` | `{ links: [{ type, id, date, exists, projectId }] }`: the document's outgoing links. `exists` is checked against the owner's documents, emails, tasks and Cookie calendar events (an event's Cookie id is taken from its occurrence id); Google and feed events report `true`. `date` is set for events and `null` otherwise. `projectId` is a task's current project, `null` for the Inbox and for other types. A document the caller does not own is `404` |
+| `GET /documents/links?document=<uuid>` | `{ links: [{ type, id, date, exists, projectId }] }`: the document's outgoing links. `exists` is checked against the owner's documents, emails, tasks and Cookie calendar events (an event's Cookie id is taken from its occurrence id); Google events report `true`. Subscribed-calendar events are not offered by `[[` (their ids change on every sync), so they are not expected here. `date` is set for events and `null` otherwise. `projectId` is a task's current project, `null` for the Inbox and for other types. A document the caller does not own is `404` |
 
 The table is `document_links` (migration `0137`).
 
