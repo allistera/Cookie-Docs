@@ -765,6 +765,16 @@ A link is an ordinary `<a href>` whose address is one of four in-app shapes, so 
 
 The popup and the two sections load as their own chunks. The shared recogniser is `src/features/documents/documentLinks.js`, matched by Cookie-Worker's `shared/documentLinks.js`. [Cookie-Worker](/components/cookie-worker#document-links-cookie-web-tasks) documents the index and the two reads, and the [data model](/data-model) the `document_links` table.
 
+## Personal Wiki
+
+**Suggested connections** appears at the end of a document when Cookie finds related notes. Up to five suggestions show why the notes might belong together. They might share a tag, mention the same terms, link to the same item or cover a similar topic. A document already linked in either direction is left out.
+
+- Choose a title to open the suggested document.
+- **Add link** appends a link to the end of the current document. Undo removes it in one step. Once saved, the other document lists this one under **Linked from**.
+- **Dismiss** hides a suggestion for this document on this device. **Show dismissed** brings the hidden suggestions back.
+
+Cookie checks when the editor opens and again after a save. Only **Add link** edits the document. Suggestions use the [tasks Worker's related document lookup](/components/cookie-worker#personal-wiki) and stay out of the way if it is unavailable.
+
 ## Tasks and unified search
 
 Cookie's Tasks app stores user-authored work separately from the overnight enricher's email-derived `tasks` rows. It supports a static Inbox, Today (including overdue work), nested projects, editable task details, completion, reassignment, due dates, Todoist-style priorities (P1 most urgent through P4 default, shown as coloured flags in the panel and coloured completion circles in the list), and subtasks through the task panel.
