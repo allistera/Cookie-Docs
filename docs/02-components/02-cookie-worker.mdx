@@ -499,6 +499,14 @@ Every write of a document's `blocks` (create, update, duplicate or template, a c
 
 The table is `document_links` (migration `0137`).
 
+## Personal Wiki
+
+`GET /documents/related?document=<uuid>` in `cookie-web-tasks` returns up to five [suggested connections](/components/cookie-web#personal-wiki). Each entry in `suggestions` has `documentId`, `title`, `emoji`, `sharedTags`, `sharedTerms` and `sharedTarget`. The last field is the type of a shared link or `null`. An invalid id returns 400. A missing document or one owned by another user returns 404.
+
+The Worker verifies ownership before asking Meilisearch for similar documents by id. It reuses the saved vector with a user filter and a minimum ranking score of 0.75. Opening a note sends no document text to an AI model. The Worker checks all candidates against the owner's rows in Postgres and excludes the source and documents linked in either direction.
+
+If the index is unavailable or still catching up, the Worker can still match tags, references and wording. It considers up to 24 notes sharing a link target, 32 with matching tags and 32 recent notes alongside up to 16 search hits. It compares at most the first 2,048 characters of each note's flattened text, favours matches with several signals and breaks ties by most recently updated. The lookup never writes a document or creates a version.
+
 ## Document properties (`cookie-web-tasks`)
 
 A document carries a background colour and a list of custom properties, and each document tag can have an icon and a colour. Migration `0136` adds the storage (see the [data model](/data-model)).
