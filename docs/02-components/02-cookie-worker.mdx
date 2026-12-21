@@ -606,6 +606,23 @@ A message read from `cookie-web-messages` carries its conversation: the newest 5
 
 The response also says how far the owner has read the conversation. `thread_read_through` is the arrival time of the newest message they have seen, `null` until a client first records one, and each `thread` entry has a `received_at` to compare with it. `POST /messages` with `{ id, action: "read_thread", read_through }`, where `read_through` is the newest `received_at` shown, moves the mark. It never moves back or past the current time. Mail released from sender screening counts as arriving when it was released, and when a conversation is over the 50-message limit, arrivals since the mark are kept first. Both values are UTC with microseconds, so clients should compare and return them as text, not through a millisecond date. Apply migration `0130_thread_read_through.sql` before deploying: the Worker reads the column on every `GET /messages`.
 
+## Read Later API
+
+`cookie-web-messages` serves The Feed’s reading list at `/messages/read-later`.
+Apply `0142_read_later.sql` before deploying this Worker, then release Cookie-Web.
+
+| Request | Behaviour |
+| --- | --- |
+| `GET` | Returns up to 50 items, newest saves first. Pass `nextCursor` as `cursor` for the next page. Use `messages` with up to 50 comma-separated message IDs to check the save buttons on Today’s posts. |
+| `POST { messageId }` | Saves a received newsletter. |
+| `POST { messageId, url, title }` | Saves an HTTP or HTTPS link in that newsletter. Repeating either save returns the existing item and preserves its place. |
+| `DELETE ?id=<UUID>` | Removes one saved item. The source mail and any other bookmarks stay in place. |
+
+The Worker only returns the signed-in owner’s bookmarks on visible mail.
+It stores the original article URL and title without fetching the page.
+The message reference cascades on permanent deletion. The list excludes
+trash, spam and mail held or blocked by sender screening.
+
 ## Private notes API
 
 `cookie-web-messages` serves the signed-in owner's notes on their own mail at `/messages/notes` (`src/privateNotes.js`). Another account's message or note answers `404`.
