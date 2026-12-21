@@ -5,8 +5,8 @@ description: What Cookie is, the repositories that make it up, and where to go n
 
 Cookie is a private, AI-assisted productivity suite. Five repositories make up the mail application, while a sixth hosts a separate data-collection API:
 
-- **[Cookie-Web](/components/cookie-web)** — the Vue 3 browser app, legacy Vercel send endpoint, and owner of the shared mail-app schema. The production app runs at [mail.infinitywave.online](https://mail.infinitywave.online).
-- **[Cookie-Worker](/components/cookie-worker)** — twelve browser-facing APIs, the cookie-mcp server, and three background Cloudflare Workers for inbound mail, AI enrichment, and scheduled sends.
+- **[Cookie-Web](/components/cookie-web)** — the Vue 3 browser app, served from Vercel with one function left, the `/api/health` check. The production app runs at [mail.infinitywave.online](https://mail.infinitywave.online).
+- **[Cookie-Worker](/components/cookie-worker)** — the Cloudflare Workers: the browser-facing `cookie-web-*` APIs, the cookie-mcp server, and the Workers that run from inbound email or a schedule (mail ingestion, blog publishing by email, AI enrichment, and the scheduled-send safety net). It also owns the shared mail-app schema and its migrations.
 - **[Cookie-iOS](/components/cookie-ios)** — a native SwiftUI client ("Cards & Stacks" design) that calls the shared Cloudflare Worker APIs directly.
 - **[Cookie-Desktop](/components/cookie-desktop)** — an Electron wrapper that runs the web app as a Mac app, staying in the Dock with a live unread badge after its window is closed.
 - **[Cookie-Docs](/components/cookie-docs)** — this Blume/MDX site, deployed to GitHub Pages; it documents the system but owns no runtime or user data.
@@ -26,7 +26,7 @@ To see the web app itself, browse the [screenshots](/screenshots) of each main f
 | --- | --- |
 | Product | Private, single-user AI email client |
 | Frontend | Vue 3 (web), SwiftUI (iOS), Electron wrapper around the web app (macOS) |
-| Mail application API | Cloudflare Workers (Auth0-protected), plus the legacy Vercel send endpoint |
+| Mail application API | Cloudflare Workers (Auth0-protected) |
 | Background processing | Cloudflare Workers |
 | Database | Supabase Postgres, shared by Web and Worker |
 | Search | Self-hosted Meilisearch hybrid/federated search (`messages`, `documents`, and `tasks` indexes) |

@@ -6,7 +6,7 @@ description: How the Cookie repositories and the Cloudflare, Vercel, Supabase, O
 The Cookie mail application has three runtime repositories that share one database, plus a desktop wrapper and a documentation repository. Cookie-Agents is a sixth, separate runtime with its own database:
 
 - **Cookie-Web** serves the browser SPA from Vercel, with one Vercel function left, the `/api/health` check.
-- **Cookie-Worker** owns the shared schema (`migrations/` lives there), twelve browser/API Workers, the cookie-mcp server, and three background Workers: inbound mail ingestion, scheduled inbox triage, and the scheduled-send clock.
+- **Cookie-Worker** owns the shared schema (`migrations/` lives there) and every Cloudflare Worker, listed in its `workers/manifest.json`: the browser-facing `cookie-web-*` API Workers, the cookie-mcp server, and the Workers that run from email or a schedule (inbound mail ingestion, blog publishing by email, AI Today enrichment, and the scheduled-send safety net).
 - **Cookie-iOS** is a native client of the Cookie-Web API — it owns no server-side logic or data of its own.
 - **Cookie-Desktop** is an Electron window around the deployed Cookie-Web app for macOS — it loads the production site and adds no API calls, server-side logic, or data of its own.
 - **Cookie-Docs** builds this static Blume/MDX site and deploys it to GitHub Pages — it is not on any mail or app request path.
@@ -23,7 +23,7 @@ Cookie-Web and Cookie-Worker are deployed and versioned independently, but a cha
 ```mermaid
 flowchart TB
     Clients["Cookie-Web + Cookie-iOS<br/>user interfaces"]
-    API["Cookie API<br/>Cloudflare Workers + legacy Vercel send"]
+    API["Cookie API<br/>Cloudflare Workers"]
     DB[("Supabase Postgres")]
 
     Clients --> API
@@ -56,6 +56,7 @@ same Supabase database.
 | `cookie-web-ai` | **Cloudflare** | `ai-api.infinitywave.online` — compose and thread summaries |
 | `cookie-web-automations` | **Cloudflare** | `automations-api.infinitywave.online` — the Automations app's API and the five-minute cron that runs scheduled automations, each an AI Task an OpenAI model carries out with Cookie's task tools, including the Todoist sync and the AI Today refresh |
 | `cookie-web-calendar` | **Cloudflare** | `calendar-api.infinitywave.online` — calendars, events, ICS sync, and natural-language event drafts |
+| `cookie-web-drafts` | **Cloudflare** | `drafts-api.infinitywave.online` — server-side composer drafts and the composer's autosave |
 | `cookie-web-emails` | **Cloudflare** | `emails-api.infinitywave.online` — mailbox lists and lightweight app state |
 | `cookie-web-labels` | **Cloudflare** | `labels-api.infinitywave.online` — labels and label rules |
 | `cookie-web-messages` | **Cloudflare** | `messages-api.infinitywave.online` — single-message read/state/unsubscribe, attachments, contacts |
@@ -64,14 +65,16 @@ same Supabase database.
 | `cookie-web-search` | **Cloudflare** | `search-api.infinitywave.online` — federated hybrid search and mailbox Q&A |
 | `cookie-web-send` | **Cloudflare** | `send-api.infinitywave.online` — outbound/scheduled delivery; called directly by Cookie-Web and Cookie-iOS, and by the flusher service binding |
 | `cookie-web-tasks` | **Cloudflare** | `tasks-api.infinitywave.online` — AI Today, Tasks, projects, and Documents |
+| `cookie-mcp` | **Cloudflare** | `mcp.infinitywave.online` — the MCP server for Claude, Codex and other MCP clients; it calls the API Workers over service bindings |
 | `mail-app-ingest` | **Cloudflare** | Email Worker on inbound mail (+ a 15-minute recovery cron) |
+| `blog-email-publish` | **Cloudflare** | Email Worker on the blog's own address; commits an emailed article to the blog repository |
 | `data-enricher` | **Cloudflare** | On-demand `POST /run` only; its schedule is the AI Today Refresh automation in `cookie-web-automations` |
 | `scheduled-send-flusher` | **Cloudflare** | Cron every 15 minutes, safety net behind the `ScheduledSendClock` alarm |
 | Cookie-Agents API + database | **Render** | Separate Gmail/Todoist collector; not connected to the mail-app schema |
 
 :::note
-The twelve browser-facing `cookie-web-*` Workers replace the former Vercel route
-families, except `cookie-web-automations`, which is new. Most replace `?resource=` multiplexing with clean paths such as
+The browser-facing `cookie-web-*` Workers replace the former Vercel route
+families, except `cookie-web-automations` and `cookie-web-drafts`, which are new. Most replace `?resource=` multiplexing with clean paths such as
 `/emails/state`, `/send/scheduled`, and `/tasks/refresh`. The last Vercel route
 family, the `api/send.js` proxy, has been removed.
 :::
@@ -157,7 +160,7 @@ flowchart TB
     IOS["Cookie-iOS<br/>logs in with Auth0"]
 
     subgraph CF["Cloudflare"]
-        Workers["11 cookie-web-* APIs<br/>mail · AI · calendar · tasks<br/>search · send · notifications"]
+        Workers["cookie-web-* APIs<br/>mail · AI · calendar · tasks<br/>search · send · notifications"]
     end
 
     Services["Supabase · data<br/>Meilisearch · search<br/>OpenAI · AI features<br/>Resend · outbound mail"]
@@ -197,7 +200,7 @@ flowchart TB
     API --> Resend[["Resend"]]
 ```
 
-- **`data-enricher`** runs inbox triage only. It has no cron of its own: its schedule is the AI Today Refresh automation in `cookie-web-automations` (to begin with every day, hourly from 09:00 to 19:00 Europe/London), whose runs reach it through `cookie-web-tasks`, beside on-demand `POST /run`. It triages the last 24 hours of Inbox mail, plus mail marked done in that time, and stores the result in Postgres for AI Today through `cookie-web-tasks`. News generation and per-email task extraction are disabled; existing stored results remain readable.
+- **`data-enricher`** builds inbox triage and the news round-up and checks commitments. It has no cron of its own: its schedule is the AI Today Refresh automation in `cookie-web-automations` (to begin with every day, hourly from 09:00 to 19:00 Europe/London), whose runs reach it through `cookie-web-tasks`, beside on-demand `POST /run`. It triages the last 24 hours of Inbox mail, plus mail marked done in that time, and stores the result in Postgres for AI Today through `cookie-web-tasks`. A scheduled run leaves the news round-up alone when it has already been built that day. Per-email task extraction is disabled; existing stored results remain readable.
 - **On-time delivery** uses the `ScheduledSendClock` Durable Object inside `cookie-web-send`. The alarm runs a batch of up to 20 messages, subject to the attachment budget. It takes one message per mailbox before taking a second from any mailbox. If eligible work remains, the clock schedules another batch in five seconds.
 - **Retries** preserve the sender's chosen time in `scheduled_for`. A mailbox that exhausts its minute quota becomes eligible at the next minute boundary. Other deferred deliveries wait 15 minutes. The alarm uses the later of `scheduled_for` and `retry_at`.
 - **`scheduled-send-flusher`** is the safety net behind that alarm. It runs every 15 minutes and calls `POST /send/flush` on `cookie-web-send` over a Cloudflare service binding, which picks up retries, expired leases and anything a lost alarm missed, and runs the housekeeping sweeps. It owns no mail-sending logic itself — `cookie-web-send` claims the due rows and calls Resend.
@@ -208,4 +211,4 @@ See [Cookie-Worker → data-enricher and scheduled-send-flusher](/components/coo
 
 ## Shared state, not shared code
 
-Cookie-Web and Cookie-Worker are separate deployables that coordinate primarily through the Postgres schema: Cookie-Worker defines and applies the migrations, and its Workers read and write those tables through Hyperdrive on behalf of the Web and iOS clients. Two narrow Worker-to-Worker calls use Cloudflare service bindings: `cookie-web-tasks` triggers `data-enricher`, and `scheduled-send-flusher` calls `cookie-web-send`. Cookie-Agents remains outside both paths with its own Render PostgreSQL database.
+Cookie-Web and Cookie-Worker are separate deployables that coordinate primarily through the Postgres schema: Cookie-Worker defines and applies the migrations, and its Workers read and write those tables through Hyperdrive on behalf of the Web and iOS clients. Worker-to-Worker calls use Cloudflare service bindings: `cookie-web-tasks` triggers `data-enricher`, `scheduled-send-flusher` calls `cookie-web-send`, and `cookie-mcp` and `cookie-web-automations` call the `Internal` entrypoint of the eight API Workers they bind, acting as a user they have already authenticated. Cookie-Agents remains outside both paths with its own Render PostgreSQL database.

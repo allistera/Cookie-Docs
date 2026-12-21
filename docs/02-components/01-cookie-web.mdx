@@ -7,7 +7,7 @@ Cookie-Web is Cookie's browser client. Cookie-Worker owns the [shared Supabase s
 
 ## Mailbox and offline storage
 
-Components use the Pinia store in `src/stores/inbox.js`. It coordinates account changes and delegates folder loading, search, labels, reading, message changes, compose, drafts and scheduled sends to separate action modules. The HTTP clients for mailbox pages and message writes live in `src/services/`. The store ignores an older refresh once a newer one has started.
+Components use the Pinia store in `src/stores/inbox.js`. It coordinates account changes and delegates folder loading, search, labels, reading, message changes, compose, drafts and scheduled sends to separate action modules. Those modules sit beside it in `src/stores/` (for example `mailboxFolders.js`, `mailboxSearch.js`, `mailReader.js`, `messageActions.js` and `drafts.js`). The store ignores an older refresh once a newer one has started.
 
 IndexedDB version 2 adds indexes to existing outbox entries for account, resource, kind and failure. The browser replays edits in order, skipping unavailable resources so independent edits can still sync. An edit retains the account that started it. Task replay shares the same per-task queue as live edits. A new edit carries forward any queued fields, and a successful response clears only the revision it acknowledged.
 
@@ -36,11 +36,20 @@ The browser retries queued changes without a sync banner or a decision prompt. R
   - components/ — editors, task panel/sidebar, composer, command palette, and mail UI
   - composables/ — calendars, realtime inbox, badges, and commands
   - stores/ — mail, documents, projects, tasks, and federated search state
-  - lib/ — Worker origins and framework-independent helpers
+  - features/ — feature modules, one folder per app
+    - mail/
+    - tasks/
+    - calendar/
+    - documents/
+    - automations/
+  - lib/ — shared infrastructure: Worker origins, the API client, the offline cache and outbox, Sentry, and the stale-chunk reload
   - router/ — route table and Auth0 navigation guard
 - api/
-  - health.js — Vercel health check of every Worker, Postgres and Meilisearch
+  - health.js — Vercel health check of the API Workers, Postgres and Meilisearch
   - _lib/ — database and health-check support
+- contracts/ — a copy of Cookie-Worker's API contract bundle
+- scripts/
+  - localApi/ — the stand-in API that local development and the browser tests use
 - e2e/ — Playwright end-to-end tests and Worker fixtures
 
 </FileTree>
@@ -235,7 +244,7 @@ test covers every place a message can name an image: an image's `src` and
 cell or block that carried it stays. A spacer
 one pixel wide and twenty tall, an image with a percentage width, and a hidden
 image a template shows again from a media query are all kept. The detection
-runs in the browser on the sanitized body (`src/lib/trackingImages.js`); nothing
+runs in the browser on the sanitized body (`src/features/mail/trackingImages.js`); nothing
 is stored, so an email whose only remote image was a tracker simply opens
 without a **Show images** prompt.
 
@@ -419,7 +428,7 @@ The title names the day ("Tasks · Fri 27 Nov"). Under it are two sections, each
 
 A row's circle takes the task's priority colour, as in the Tasks view, and its labels follow as chips. Clicking the circle completes the task: the row leaves at once and comes back with a message if the tasks worker refuses. A repeating task moves on to its next date instead. Clicking the title opens the task in Tasks (`/tasks?project=today&task=<id>` or `project=inbox`). **Add task** under Today creates an Inbox task due today; under Inbox it creates one on Someday, as the Tasks view does. Enter or leaving the field saves, Escape drops the draft. An empty section says "Nothing due today." or "Your inbox is clear." **Open Tasks** at the foot goes to the Tasks app. Sub-tasks and dividers are left to the Tasks view, and renaming, dating, moving or deleting a task is done there.
 
-The sidebar is `src/components/TasksRail.vue`, loaded as its own chunk, with its open state in `src/composables/useTasksRail.js` (localStorage `cookie.tasksRail.open`; the folded sections are `cookie.tasksRail.folded`) and its date wording in `src/lib/tasksRail.js`. It reads the first page of each list itself, `GET /task-items?project=today&date=<today>&view=page` and `GET /task-items?project=inbox&view=page`, so the list the Tasks view has loaded is not disturbed; a list longer than a page shows its count with a plus sign. Both are read again after any task is added, changed or deleted on the page, every five minutes, on coming back to the tab, and when the day changes. If one request fails that section says "Tasks could not be loaded." and the other still shows. No worker route was added.
+The sidebar is `src/components/TasksRail.vue`, loaded as its own chunk, with its open state in `src/composables/useTasksRail.js` (localStorage `cookie.tasksRail.open`; the folded sections are `cookie.tasksRail.folded`) and its date wording in `src/features/tasks/tasksRail.js`. It reads the first page of each list itself, `GET /task-items?project=today&date=<today>&view=page` and `GET /task-items?project=inbox&view=page`, so the list the Tasks view has loaded is not disturbed; a list longer than a page shows its count with a plus sign. Both are read again after any task is added, changed or deleted on the page, every five minutes, on coming back to the tab, and when the day changes. If one request fails that section says "Tasks could not be loaded." and the other still shows. No worker route was added.
 
 ## Automations
 
@@ -436,7 +445,7 @@ An automation is a name, an **AI Task** and a cron schedule. By default it can u
 | Templates | `/automations/templates` |
 | Chat | `/automations/chat` |
 
-An automation's settings open from its **Settings** link on Dashboard, at `/automations/job?id=<id>`, and a connection's details from its Connections card, at `/automations/connection?id=<id>`. Any other path under `/automations` shows Dashboard. The sidebar can be resized like the others; the calendar and tasks sidebars on the right are not offered here. The pages are listed in `src/lib/automations.js`, which `AutomationsSidebar.vue` and `AutomationsView.vue` both read.
+An automation's settings open from its **Settings** link on Dashboard, at `/automations/job?id=<id>`, and a connection's details from its Connections card, at `/automations/connection?id=<id>`. Any other path under `/automations` shows Dashboard. The sidebar can be resized like the others; the calendar and tasks sidebars on the right are not offered here. The pages are listed in `src/features/automations/automations.js`, which `AutomationsSidebar.vue` and `AutomationsView.vue` both read.
 
 ### Create Automation and Automation settings
 
@@ -451,7 +460,7 @@ On Create Automation, **Create automation** saves it, switched on, and opens Das
 
 The settings page is headed **Automation settings**. It shows the next run in the schedule's own time zone, or **Switched off. Switch it on from the Dashboard.**. **Save** sends only the fields that changed, stays off until something has, and opens Dashboard. A saved schedule keeps the time zone it was saved with. An id that is not one of the person's automations shows **Automation not found**.
 
-The form is `AutomationsForm.vue`, loaded by `AutomationsView.vue` for both pages. The starting points a template can fill in and the schedule helpers are in `src/lib/automationJobs.js`; the requests go through `src/stores/automations.js`.
+The form is `AutomationsForm.vue`, loaded by `AutomationsView.vue` for both pages. The starting points a template can fill in and the schedule helpers are in `src/features/automations/automationJobs.js`; the requests go through `src/stores/automations.js`.
 
 ### Dashboard
 
@@ -480,7 +489,7 @@ Select a run to expand **Output** and **Logs**. Output shows the requested writt
 
 **Connections** is a searchable directory. **Built in** contains **Cookie**. **Productivity** contains **Todoist**. Each card opens that connection's details.
 
-The list is hard-coded in `src/lib/automationConnections.js`. The page is `AutomationsConnections.vue`, loaded by `AutomationsView.vue`; it calls no API and does not show whether a service is connected. It shares its layout, search box and cards with Templates through `AutomationsGallery.vue`.
+The list is hard-coded in `src/features/automations/automationConnections.js`. The page is `AutomationsConnections.vue`, loaded by `AutomationsView.vue`; it calls no API and does not show whether a service is connected. It shares its layout, search box and cards with Templates through `AutomationsGallery.vue`.
 
 #### Connection details
 
@@ -492,7 +501,7 @@ A card opens `/automations/connection?id=<id>`, with **Connections** still lit i
 
 Todoist's server offers OAuth, so the token form is only seen for a server that does not. The sign-in comes back to `/automations/connection?code=...&state=...`; the page hands both to the Worker and then replaces the address with the connection's own. A cancelled or refused sign-in says so on the same page. Auth0 would otherwise take a `code` and `state` in the address for its own login coming back, so `src/auth0-client.js` sets `skipRedirectCallback` for this one path.
 
-The page is `AutomationsConnection.vue`, loaded by `AutomationsView.vue`, with its requests in `src/lib/mcpConnections.js`. The browser is never sent a token: it is told whether there is a connection and which tools the server offers.
+The page is `AutomationsConnection.vue`, loaded by `AutomationsView.vue`, with its requests in `src/features/automations/mcpConnections.js`. The browser is never sent a token: it is told whether there is a connection and which tools the server offers.
 
 ### MCP Server
 
@@ -506,7 +515,7 @@ Each command sits in its own block with a **Copy** button, which reads **Copied*
 
 **Send confirmations** is where the owner creates the one-use confirmation an agent needs before `cookie_send_email` will send (see [sending limits and refusals](/components/cookie-worker#sending-limits-and-refusals)): **Create send confirmation** shows a 64-character code with a **Copy** button and its expiry, ten minutes on. It is the page's only API call, `POST /send/confirmation` on `cookie-web-send`.
 
-Settings used to have an **MCP clients** section with the same instructions and the confirmation button. It is gone, and its address, `/settings/mcp-clients`, now leads here. The commands live in `src/lib/mcpClients.js`, which must stay aligned with the Cookie-Worker README's "Connect a client" section. The page is `AutomationsMcpServer.vue`, loaded by `AutomationsView.vue`, with the card's body in `SendConfirmation.vue`. Until this page took the name MCP Server it was called Connections, at `/automations/connections`; that address now shows the directory above.
+Settings used to have an **MCP clients** section with the same instructions and the confirmation button. It is gone, and its address, `/settings/mcp-clients`, now leads here. The commands live in `src/features/automations/mcpClients.js`, which must stay aligned with the Cookie-Worker README's "Connect a client" section. The page is `AutomationsMcpServer.vue`, loaded by `AutomationsView.vue`, with the card's body in `SendConfirmation.vue`. Until this page took the name MCP Server it was called Connections, at `/automations/connections`; that address now shows the directory above.
 
 ### Templates
 
@@ -514,7 +523,7 @@ Settings used to have an **MCP clients** section with the same instructions and 
 
 Search narrows every group as you type: an idea stays when its title or description holds every word typed, a group left with none is dropped, and the page says so when nothing matches.
 
-The ideas are hard-coded in `src/lib/automationTemplates.js`. A card, the questions button and the prompt box (once something is typed) all lead to **Create Automation**, where any idea can be written as an AI Task. The **Reschedule Overdue Tasks to Today** card opens the form filled in with its name, the AI Task **Move every overdue task to today.** and the schedule `0 0 * * *`; the other cards open it empty. The page is `AutomationsTemplates.vue`, loaded by `AutomationsView.vue`; it calls no API. The layout, search box and cards are `AutomationsGallery.vue`, which Connections also uses.
+The ideas are hard-coded in `src/features/automations/automationTemplates.js`. A card, the questions button and the prompt box (once something is typed) all lead to **Create Automation**, where any idea can be written as an AI Task. The **Reschedule Overdue Tasks to Today** card opens the form filled in with its name, the AI Task **Move every overdue task to today.** and the schedule `0 0 * * *`; the other cards open it empty. The page is `AutomationsTemplates.vue`, loaded by `AutomationsView.vue`; it calls no API. The layout, search box and cards are `AutomationsGallery.vue`, which Connections also uses.
 
 ### Chat
 
@@ -536,7 +545,7 @@ When the organiser changes the event, the next email about it updates the same i
 
 Cookie sends mail as one address and can only answer for that address. An invitation sent to another of the person's addresses, such as the Gmail address their mail is forwarded from, is explained on the card and nothing is sent, since an answer from Cookie's address would not count for that guest; the plain **Add to calendar** offer stays for those. An invitation to a single date of a repeating event is answered on its own, and is added to the calendar only when the series is not already there. A repeating event with a pattern the calendar cannot express (every second week, the last Friday) is added as its first date only.
 
-The card is `src/components/InvitationCard.vue`, loaded as its own chunk when an invitation is open, with its wording in `src/lib/calendarInvitation.js`. It reads `calendar_invitation` from `GET /messages/calendar-invite` and answers through `POST /send/invitation-reply`; [Cookie-Worker](/components/cookie-worker) documents both.
+The card is `src/components/InvitationCard.vue`, loaded as its own chunk when an invitation is open, with its wording in `src/features/calendar/calendarInvitation.js`. It reads `calendar_invitation` from `GET /messages/calendar-invite` and answers through `POST /send/invitation-reply`; [Cookie-Worker](/components/cookie-worker) documents both.
 
 ## Writing suggestions
 
@@ -552,7 +561,7 @@ Suggested words are not part of the message until they are accepted: they are ne
 
 Settings → Signature → **Writing suggestions** switches the feature off. The choice is kept in that browser (`localStorage` key `cookie.smartCompose.off`), so it is set per device. While it is on, the text before the caret is sent to the AI model at each pause; see [AI features](/ai-features#writing-suggestions) for the request, its limits and its cost.
 
-The behaviour lives in `src/lib/smartCompose.js`, which `ComposerEditor.vue` loads as its own chunk when it is given a `smartCompose` prop (the subject, recipients and reply message), so the code stays out of the inbox view's bundle budget. The suggestion is an empty `<span class="composer-ghost">` placed after the caret whose words are drawn by CSS from its `data-suggestion` attribute. They are therefore never in the editor's text and cannot be selected or typed into, and the editor removes the span before it reads its own HTML, which is the one place a draft's content comes from. Tab inserts the words with the browser's `insertText` command so the insertion joins the undo history. A failed or refused request shows nothing and stops further requests for a minute. Session Replay masks the attribute, as it masks text.
+The behaviour lives in `src/features/mail/smartCompose.js`, which `ComposerEditor.vue` loads as its own chunk when it is given a `smartCompose` prop (the subject, recipients and reply message), so the code stays out of the inbox view's bundle budget. The suggestion is an empty `<span class="composer-ghost">` placed after the caret whose words are drawn by CSS from its `data-suggestion` attribute. They are therefore never in the editor's text and cannot be selected or typed into, and the editor removes the span before it reads its own HTML, which is the one place a draft's content comes from. Tab inserts the words with the browser's `insertText` command so the insertion joins the undo history. A failed or refused request shows nothing and stops further requests for a minute. Session Replay masks the attribute, as it masks text.
 
 ## Cc and Bcc
 
@@ -593,7 +602,7 @@ Nothing that is attached this way changes where it came from:
 
 Files and PDFs are copied while the button reads **Uploading…**, and Send waits for them. If one cannot be read or made, a message names it and the others are still attached. A PDF has no size until it is made, so the 20 MB total is checked for it when the message is sent.
 
-The menu is `src/components/AttachMenu.vue` and the picker `src/components/AttachFromCookieDialog.vue`, which loads as its own chunk the first time it is opened; `src/lib/cookieAttachments.js` holds the rules. Email attachments go on the message by id, which `cookie-web-drafts` and `cookie-web-send` already accept. Files and PDFs are read in the browser (`GET /files/:id/content`, `GET /documents?id=`) and sent to `POST /send/attachments` like a file from the device. [Cookie-Worker](/components/cookie-worker#attachment-library) documents the two searches, and [Operations](/operations#attach-from-cookie) the order to deploy in. The picker is not on iOS.
+The menu is `src/components/AttachMenu.vue` and the picker `src/components/AttachFromCookieDialog.vue`, which loads as its own chunk the first time it is opened; `src/features/mail/cookieAttachments.js` holds the rules. Email attachments go on the message by id, which `cookie-web-drafts` and `cookie-web-send` already accept. Files and PDFs are read in the browser (`GET /files/:id/content`, `GET /documents?id=`) and sent to `POST /send/attachments` like a file from the device. [Cookie-Worker](/components/cookie-worker#attachment-library) documents the two searches, and [Operations](/operations#attach-from-cookie) the order to deploy in. The picker is not on iOS.
 
 ## Smart Send Checks
 
@@ -608,7 +617,7 @@ Pressing Send, or choosing a time for Send Later, first looks over the message. 
 
 The checks read English, and stay quiet when they cannot tell: names are not checked when any recipient is a shared mailbox or an address with no known name, and people already in the conversation are not questioned on a reply. Quoted mail, forwarded messages and the signature are ignored. Retrying a schedule that was not confirmed is not checked, because the message must stay unchanged.
 
-Apart from [Reply Coverage](#reply-coverage), everything runs in the browser; no message text is sent to an AI model or a Worker for these four checks. The rules are `src/lib/sendChecks.js`, loaded as its own chunk while a message is being written. `src/composables/useSendChecks.js` holds the send and `src/components/SendCheckWarnings.vue` is the panel. If the chunk cannot be loaded the message is sent unchecked. Cookie-iOS does not have these checks.
+Apart from [Reply Coverage](#reply-coverage), everything runs in the browser; no message text is sent to an AI model or a Worker for these four checks. The rules are `src/features/mail/sendChecks.js`, loaded as its own chunk while a message is being written. `src/composables/useSendChecks.js` holds the send and `src/components/SendCheckWarnings.vue` is the panel. If the chunk cannot be loaded the message is sent unchecked. Cookie-iOS does not have these checks.
 
 ## Reply Coverage
 
@@ -620,7 +629,7 @@ It never stops a reply going. If Cookie AI is unsure, takes longer than four sec
 
 Settings → Signature → **Reply coverage** switches it off. The choice is kept in that browser. While it is on, the words of each reply and the email it answers are sent to the AI model when Send is pressed; [AI features](/ai-features#reply-coverage) describes the request.
 
-The client is `src/lib/replyCoverage.js`, loaded with the send checks, and `src/composables/useSendChecks.js` holds the send. Highlights in an HTML email are drawn by the frame's bridge script (`public/email-body-bridge.js`), which is sent the quotes as text and wraps the matching text nodes; plain-text emails are marked by `src/lib/textMarks.js`. Cookie-iOS does not have this check.
+The client is `src/features/mail/replyCoverage.js`, loaded with the send checks, and `src/composables/useSendChecks.js` holds the send. Highlights in an HTML email are drawn by the frame's bridge script (`public/email-body-bridge.js`), which is sent the quotes as text and wraps the matching text nodes; plain-text emails are marked by `src/features/mail/textMarks.js`. Cookie-iOS does not have this check.
 
 ## Inbox Pause
 
@@ -698,7 +707,7 @@ When the tasks do not fit, the line turns amber and says by how much: `5h 30m of
 - **No calendar.** Until the calendar has answered, the line states only the tasks. If its events cannot be loaded, or only some can (Google is unreachable, or there are too many to send), the tasks are weighed against what is known and hovering the line says some events could not be loaded.
 - **What it cannot tell.** Events you declined or marked as free still count as busy, and a task you have also blocked out as a calendar event is counted on both sides.
 
-The working day is fixed at 9:00 to 17:00 and does not yet follow a setting. Everything is worked out in the browser from tasks and events already loaded for the Tasks app and the calendar: `src/lib/dailyCapacity.js` holds the arithmetic, `src/composables/useCapacityEvents.js` loads the week's events in one request for every line on the page, refreshes them every five minutes while the tab is showing and moves the week on at midnight, and `src/components/DailyCapacity.vue` is the line. Cookie-iOS does not show it.
+The working day is fixed at 9:00 to 17:00 and does not yet follow a setting. Everything is worked out in the browser from tasks and events already loaded for the Tasks app and the calendar: `src/features/tasks/dailyCapacity.js` holds the arithmetic, `src/composables/useCapacityEvents.js` loads the week's events in one request for every line on the page, refreshes them every five minutes while the tab is showing and moves the week on at midnight, and `src/components/DailyCapacity.vue` is the line. Cookie-iOS does not show it.
 
 ## Task Dependencies
 
@@ -714,7 +723,7 @@ A task can be marked as blocked until another task is completed.
 - **Filters.** The filter query terms `blocked` and `blocking` find tasks that are waiting and tasks that something is waiting on.
 - **Elsewhere.** Cookie-iOS and Todoist do not show or sync the links.
 
-The links live in `task_dependencies` (migration `0133`) and are read and changed through `cookie-web-tasks` at `/task-dependencies`. Every listed task carries `blockedBy` (its open blockers) and `isBlocking`. In the web app `src/components/TaskDependencies.vue` is the panel section, `src/lib/taskDependencies.js` holds the calls and the row's wording, and the task store drops a completed or deleted task from every loaded row's `blockedBy` so the list follows without a reload.
+The links live in `task_dependencies` (migration `0133`) and are read and changed through `cookie-web-tasks` at `/task-dependencies`. Every listed task carries `blockedBy` (its open blockers) and `isBlocking`. In the web app `src/components/TaskDependencies.vue` is the panel section, `src/features/tasks/taskDependencies.js` holds the calls and the row's wording, and the task store drops a completed or deleted task from every loaded row's `blockedBy` so the list follows without a reload.
 
 ## Meeting Follow-through
 
@@ -728,7 +737,7 @@ Turns the notes in a document into suggested tasks, decisions and follow-up emai
 - **Limits.** Notes of more than 40,000 characters are refused, not cut. At most 20 tasks, 15 decisions and 5 emails are suggested. Four readings a minute.
 - **Elsewhere.** It works on any document, not only ones started from a meeting. Cookie-iOS does not have it.
 
-The panel is `src/components/MeetingFollowThrough.vue`; `src/lib/meetingFollowThrough.js` holds the request, the contact matching and the writing of decisions into the blocks. The suggestions come from `cookie-web-ai` at [`POST /meeting-follow-through`](/ai-features#meeting-follow-through). A task remembers its notes in `task_items.source_document_id` (migration `0134`).
+The panel is `src/components/MeetingFollowThrough.vue`; `src/features/documents/meetingFollowThrough.js` holds the request, the contact matching and the writing of decisions into the blocks. The suggestions come from `cookie-web-ai` at [`POST /meeting-follow-through`](/ai-features#meeting-follow-through). A task remembers its notes in `task_items.source_document_id` (migration `0134`).
 
 ## Document links and backlinks
 
@@ -754,7 +763,7 @@ A link is an ordinary `<a href>` whose address is one of four in-app shapes, so 
 | Task | `/tasks?task=<id>` |
 | Event | `/calendar?date=<YYYY-MM-DD>&event=<id>` |
 
-The popup and the two sections load as their own chunks. The shared recogniser is `src/lib/documentLinks.js`, matched by Cookie-Worker's `shared/documentLinks.js`. [Cookie-Worker](/components/cookie-worker#document-links-cookie-web-tasks) documents the index and the two reads, and the [data model](/data-model) the `document_links` table.
+The popup and the two sections load as their own chunks. The shared recogniser is `src/features/documents/documentLinks.js`, matched by Cookie-Worker's `shared/documentLinks.js`. [Cookie-Worker](/components/cookie-worker#document-links-cookie-web-tasks) documents the index and the two reads, and the [data model](/data-model) the `document_links` table.
 
 ## Tasks and unified search
 
@@ -787,7 +796,7 @@ A filter can instead be written as a query, which is what the editor opens on fo
 
 Join terms with `&` (and), `|` (or) and `!` (not), and group them with parentheses: `(p1 | overdue) & ##Work & !%waiting`. `!` binds tighter than `&`, which binds tighter than `|`. A term runs to the next operator, so a project name may contain spaces (`##Home Renovation & p1`); put a backslash before an operator character that belongs to a name (`#R\&D`), and parentheses that pair up inside a term stay part of it (`search: call (mum)`). Project names are matched whatever their case; `#Inbox` is the tasks with no project, and a name shared by several projects takes all of them.
 
-The editor names what is wrong with a query under the field as you type, and points out a project or label the query names that does not exist; such a query can still be saved and lists nothing for that name until it exists. A query filter lists sub-tasks as rows of their own beside top-level tasks, which is what `subtask` and `!subtask` choose between; a sub-task of a completed task is not listed. Renaming a label rewrites it in saved queries. A query names a project by its name, so renaming a project means editing the queries that name it. The parser lives twice and must change together: `src/lib/taskFilterQuery.js` in Cookie-Web judges loaded tasks, and `taskFilterQuery.js` in `cookie-web-tasks` turns the same tree into SQL.
+The editor names what is wrong with a query under the field as you type, and points out a project or label the query names that does not exist; such a query can still be saved and lists nothing for that name until it exists. A query filter lists sub-tasks as rows of their own beside top-level tasks, which is what `subtask` and `!subtask` choose between; a sub-task of a completed task is not listed. Renaming a label rewrites it in saved queries. A query names a project by its name, so renaming a project means editing the queries that name it. The parser lives twice and must change together: `src/features/tasks/taskFilterQuery.js` in Cookie-Web judges loaded tasks, and `taskFilterQuery.js` in `cookie-web-tasks` turns the same tree into SQL.
 
 Each list keeps the order you give it. In the list layout every row has a grip at its edge: drag it onto the upper half of another row to place it before that row, or the lower half to place it after, and the new order is saved at once (if the server refuses, the rows slide back with a notice). With the grip focused, Alt+Up and Alt+Down move the row one place. The Inbox, each project and each label list has an order of its own, and new tasks join at the bottom. Today is ordered by due date, with each day arranged separately in an order that belongs to Today alone, so re-arranging a day there never moves a task among its siblings in its project. A saved filter's list and the board layout cannot be re-arranged. Dragging a row onto the sidebar instead moves it: onto a project or the Inbox to file it there, onto Today to make it due today, or onto a label to tag it.
 
@@ -863,7 +872,7 @@ The saved file is an ordinary uploaded file: it can be renamed, moved, downloade
 - **In the folder**, the file's menu has **Open email**, which is how a file with no preview (a spreadsheet, an archive) leads back.
 - **When the email is gone**, in Trash or deleted for good, the line reads **The email this came from has been deleted.** and the menu item reads **Email deleted**. Restoring the email from Trash brings the link back after the page is reloaded. The file is asked about again when its email is opened, so an email deleted since the page loaded is reported, not opened.
 
-The button is `src/components/SaveToDocumentsButton.vue` and the dialog `src/components/SaveToDocumentsDialog.vue`, which loads as its own chunk the first time it is opened; `src/lib/saveToDocuments.js` holds the copying. The browser reads the attachment the way a download does (`GET /messages/attachment-content`) and uploads it to `POST /files` with the attachment's id as `source_attachment`. [Cookie-Worker](/components/cookie-worker#uploaded-files-cookie-web-tasks) documents what the Worker records and answers, and [Operations](/operations#save-to-documents) the order to deploy in. Saving all of an email's attachments at once, and iOS, are not included.
+The button is `src/components/SaveToDocumentsButton.vue` and the dialog `src/components/SaveToDocumentsDialog.vue`, which loads as its own chunk the first time it is opened; `src/features/documents/saveToDocuments.js` holds the copying. The browser reads the attachment the way a download does (`GET /messages/attachment-content`) and uploads it to `POST /files` with the attachment's id as `source_attachment`. [Cookie-Worker](/components/cookie-worker#uploaded-files-cookie-web-tasks) documents what the Worker records and answers, and [Operations](/operations#save-to-documents) the order to deploy in. Saving all of an email's attachments at once, and iOS, are not included.
 
 ## Document properties
 
@@ -880,7 +889,7 @@ Every document has a **Properties** panel under its title. It holds the document
 - **Saving.** Properties and the background save with the rest of the document, so they are queued offline and are covered by the same conflict check. A tag's icon and colour save on their own.
 - **Not included.** Documents cannot be searched, filtered or sorted by a property. Templates and the daily note template do not carry properties, and exports leave them out. Cookie-iOS does not show them.
 
-The panel is `src/components/DocumentProperties.vue`, with `DocumentTagChip.vue` for a tag and `ColorSwatches.vue` for the colours; `src/lib/documentProperties.js` holds the types and limits and `src/lib/documentTagStyles.js` the tag styles. The colours are the label palette in `src/lib/labelPalette.js`. [Cookie-Worker](/components/cookie-worker#document-properties-cookie-web-tasks) documents the API.
+The panel is `src/components/DocumentProperties.vue`, with `DocumentTagChip.vue` for a tag and `ColorSwatches.vue` for the colours; `src/features/documents/documentProperties.js` holds the types and limits and `src/features/documents/documentTagStyles.js` the tag styles. The colours are the label palette in `src/lib/labelPalette.js`. [Cookie-Worker](/components/cookie-worker#document-properties-cookie-web-tasks) documents the API.
 
 ## Document version history
 
@@ -896,7 +905,7 @@ An open document keeps a history of its earlier states. **Version history** list
 
 The history is made when a document is written, not by this panel: see [Cookie-Worker](/components/cookie-worker#document-version-history-cookie-web-tasks) for when a version is kept and for how long. Accepted AI proposals (Document AI, a new AI document, and Meeting Follow-through's decisions) are sent with `source: 'ai'` so they are labelled correctly.
 
-The panel (`DocumentVersionHistory.vue`) and the read-only view (`DocumentVersionView.vue`) are mounted by `DocumentsView.vue` and loaded on demand, as are the API calls and restore step (`src/lib/documentVersions.js`) and the diff (`src/lib/documentVersionDiff.js`, an LCS written for this with no dependency). Neither is in the editor's chunk, which has almost no bundle budget to spare. Both diffs are capped so a very large document cannot freeze the tab: past 1,000,000 cells for words and 4,000,000 for blocks they fall back to a coarse result (the whole text replaced, or blocks matched by position).
+The panel (`DocumentVersionHistory.vue`) and the read-only view (`DocumentVersionView.vue`) are mounted by `DocumentsView.vue` and loaded on demand, as are the API calls and restore step (`src/features/documents/documentVersions.js`) and the diff (`src/features/documents/documentVersionDiff.js`, an LCS written for this with no dependency). Neither is in the editor's chunk, which has almost no bundle budget to spare. Both diffs are capped so a very large document cannot freeze the tab: past 1,000,000 cells for words and 4,000,000 for blocks they fall back to a coarse result (the whole text replaced, or blocks matched by position).
 
 ## Document editing and bounded lists
 
@@ -928,10 +937,13 @@ Without `DATABASE_URL`, local API middleware and Playwright routes use fixture d
 ```sh
 npm run format:check
 npm run lint
+npm run knip
 npm run test:unit -- --run
 npm run build
 npm run test:e2e
 ```
+
+The browser tests never reach a real Worker: every Worker origin is routed to the stand-in API in `scripts/localApi/`, which answers from fixtures. To keep that stand-in honest, `contracts/api.schema.json` is a byte-for-byte copy of the contract bundle Cookie-Worker generates from its response schemas, and `scripts/localApi/__tests__/contracts.test.js` checks what the stand-in returns against it. CI checks the stand-in against the copy, not against the Worker, so after a Worker change to a response shape is merged, refresh the copy with `npm run contracts:sync` and fix whatever then fails. Cookie-Web's `docs/api-contracts.md` has the steps.
 
 ## Configuration highlights
 
@@ -941,10 +953,12 @@ npm run test:e2e
 | `VITE_AUTH0_DOMAIN` / `VITE_AUTH0_CLIENT_ID` / `VITE_AUTH0_AUDIENCE` | Browser Auth0 configuration |
 | `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` | Content-free Realtime inbox pings |
 
-The browser calls the send Worker origin directly with the user's bearer token, refuses redirects, and gives up after 25 seconds: a send with no answer in that time, or one lost to a network failure, is reported as `DELIVERY_PENDING` and its request ID is kept, because the email may have gone. Vercel preview deployments and local development against the production send Worker are refused by its CORS allowlist, as they are by every other Worker. Delivery credentials, quotas, reminder validation, tracking pixels, and sent-copy persistence are owned by Cookie-Worker. A confirmed send releases its request ID so identical new mail can be sent intentionally. A failure follows the [send error contract](/components/cookie-worker#send-error-contract), which `src/lib/mailSending.js` applies: a failure where the email cannot have gone, such as a provider rejection (`422` `DELIVERY_REJECTED`), a validation error or a quota refusal, releases the ID, and the composer says "The email was not sent. Check it, then send it again." so the draft can be edited first. `DELIVERY_PENDING`, `DELIVERY_NOT_SENT` and `5xx` failures keep the ID and the retry resumes the same delivery; `DELIVERY_UNCERTAIN` and `DELIVERY_CONFLICT` keep it and are shown without a retry.
+The browser calls the send Worker origin directly with the user's bearer token, refuses redirects, and gives up after 25 seconds: a send with no answer in that time, or one lost to a network failure, is reported as `DELIVERY_PENDING` and its request ID is kept, because the email may have gone. Vercel preview deployments and local development against the production send Worker are refused by its CORS allowlist, as they are by every other Worker. Delivery credentials, quotas, reminder validation, tracking pixels, and sent-copy persistence are owned by Cookie-Worker. A confirmed send releases its request ID so identical new mail can be sent intentionally. A failure follows the [send error contract](/components/cookie-worker#send-error-contract), which `src/features/mail/mailSending.js` applies: a failure where the email cannot have gone, such as a provider rejection (`422` `DELIVERY_REJECTED`), a validation error or a quota refusal, releases the ID, and the composer says "The email was not sent. Check it, then send it again." so the draft can be edited first. `DELIVERY_PENDING`, `DELIVERY_NOT_SENT` and `5xx` failures keep the ID and the retry resumes the same delivery; `DELIVERY_UNCERTAIN` and `DELIVERY_CONFLICT` keep it and are shown without a retry.
 
-`/api/health` checks every Worker's `/health` route, Postgres and Meilisearch. One run's result answers every request to that function instance for the next 30 seconds.
+`/api/health` checks the `/health` route of the API Workers it lists (every `cookie-web-*` Worker except `cookie-web-automations`, and `cookie-mcp`), Postgres and Meilisearch. One run's result answers every request to that function instance for the next 30 seconds.
 
 The Worker API origins are public constants in `src/lib/apiWorkers.js`, not environment secrets.
 
-Pushes to `main` run format, lint, unit, build, and Chromium end-to-end jobs. Vercel deploys the SPA automatically. The schema's migrations live in Cookie-Worker and are applied from there; see the [data model](/data-model).
+Pull requests and pushes to `main` run a dependency audit, format, lint, knip, the unit tests with coverage and a production build, with the end-to-end tests in Chromium and Firefox beside them. Vercel deploys the SPA automatically. The schema's migrations live in Cookie-Worker and are applied from there; see the [data model](/data-model).
+
+A tab left open across a deploy still runs the old bundle, whose lazily loaded chunks no longer exist on Vercel. For a view, the app reloads once to pick up the new bundle (`src/lib/staleChunkReload.js`). Code that a write needs, such as sending mail or uploading an attachment, is loaded through `loadCriticalChunk` in the same file. When such a chunk is missing, the page is not reloaded under the person: they are told **Cookie was updated** and offered a **Reload** that keeps the message they were writing.
