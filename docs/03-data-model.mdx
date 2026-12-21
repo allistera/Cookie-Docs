@@ -10,7 +10,7 @@ The Cookie mail application uses one Supabase Postgres database. The migrations 
 - Files are ordered SQL, e.g. `0010_ai_enrichment.sql`.
 - Every migration is transactional and **append-only** — never edit an applied migration; add a new file instead.
 - Applied filenames are recorded in `schema_migrations`.
-- Runtime code must stay compatible with the schema until its required migration has actually been applied in each environment.
+- A Worker is never deployed ahead of its schema: Cookie-Worker's `Deploy` workflow refuses to run while a migration in its commit is not recorded in production. Schema changes are made in two steps, additions first and removals in a later migration, so Workers still running older code keep working (Cookie-Worker's `RUNBOOK.md`, "Schema changes: expand, then contract").
 
 Apply pending migrations with:
 
@@ -19,7 +19,7 @@ export DATABASE_URL='postgres://...'
 ./migrations/migrate.sh
 ```
 
-The script creates `schema_migrations` if needed and safely skips files already recorded. Pushes to Cookie-Worker's `main` that touch `migrations/**` run the same script automatically via the `Migrate Database` GitHub Actions workflow, which reads that repository's `DATABASE_URL` secret. Use the Supavisor **session pooler** on port `5432` for GitHub-hosted runs — GitHub runners can't rely on an IPv6-only direct host.
+The script creates `schema_migrations` if needed and safely skips files already recorded. The `Migrate Database` GitHub Actions workflow runs the same script after `Lint and Test` passes for a push to Cookie-Worker's `main`, whether or not the push touched `migrations/`, and can be started by hand. A migration whose tests fail is never applied. The workflow reads that repository's `DATABASE_URL` secret. Use the Supavisor **session pooler** on port `5432` for GitHub-hosted runs — GitHub runners can't rely on an IPv6-only direct host.
 
 ## Schema areas
 
@@ -80,7 +80,7 @@ Two features intentionally never expose mailbox content through the token they h
 
 ## Coordinating with Cookie-Worker
 
-Merging a migration to Cookie-Worker's `main` applies it. Deploying a Worker is a separate, manual step, so a migration and the Worker code that needs it can be merged together and still roll out in order. Because `mail-app-ingest` and `data-enricher` depend on specific tables and columns, several migrations are ordered dependencies for a Worker deploy:
+Merging a migration to Cookie-Worker's `main` applies it once `Lint and Test` passes for that push. Deploying a Worker is a separate, manual step, so a migration and the Worker code that needs it can be merged together and still roll out in order. Because `mail-app-ingest` and `data-enricher` depend on specific tables and columns, several migrations are ordered dependencies for a Worker deploy:
 
 - Apply `0010` before deploying Cookie-Worker code that creates pending enrichment rows during inbound storage.
 - Apply `0029` before deploying Cookie-Worker code that reads `label_rules`, and `0068` before deploying the `cookie-web-labels` and `mail-app-ingest` Workers that read `label_rules.kind` and `prompt`.

@@ -9,16 +9,16 @@ Each repository owns its validation and deployment surface. Cookie-Web and Cooki
 
 | Repository | Automated checks | Deployment |
 | --- | --- | --- |
-| Cookie-Web | Format, Oxlint/ESLint, unit tests, production build, Chromium and Firefox Playwright | Vercel deploys pushes to `main` |
-| Cookie-Worker | Format, lint, generated-type check, repository typecheck, unit tests (including the migration suites on PostgreSQL), `dry-run --all` | Manual `Deploy` workflow; default `all` publishes all thirteen sequentially, or one Worker can be selected. Migration changes on `main` run `migrate.yml` |
+| Cookie-Web | Dependency audit, format, Oxlint/ESLint, knip, unit tests with coverage, production build, Chromium and Firefox Playwright | Vercel deploys pushes to `main` |
+| Cookie-Worker | Dependency audit, format, lint, knip, generated-type check, repository typecheck, the test suite with every migration applied to a fresh PostgreSQL, `dry-run --all` | Merging does not deploy. The manual `Deploy` workflow deploys every Worker in `workers/manifest.json` (the default, `all`) or one selected Worker. `Migrate Database` (`migrate.yml`) applies pending migrations after `Lint and Test` passes on `main` |
 | Cookie-iOS | SwiftLint, XcodeGen project generation and the unit-test bundle on an iPhone Simulator | Main runs archive/sign and upload to TestFlight after lint and native tests pass |
 | Cookie-Desktop | Dependency audit, format, ESLint, unit tests, and an Electron smoke test | Every push to `main` builds `Cookie.app` for Apple Silicon and Intel and publishes both on a GitHub release |
 | Cookie-Agents | Ruff, Pytest, and Docker image build | Render Blueprint auto-deploys the API on `main`; separate workflow publishes static API docs |
-| Cookie-Docs | Format and production build | GitHub Pages workflow deploys `dist/` from `main` |
+| Cookie-Docs | Dependency audit, format, `blume doctor`, and production build | GitHub Pages workflow deploys `dist/` from `main` |
 
-A knip check is being added to the Cookie-Web and Cookie-Worker CI. It fails the build when a file or export has no production importer, so code that only tests still use is removed rather than left behind.
+Cookie-Web and Cookie-Worker CI both run knip. It fails the build when a file or export has no production importer, so code that only tests still use is removed rather than left behind.
 
-Cookie-Worker deploy validation always checks the whole repository before publishing. A single-Worker selection then dry-runs that capsule once more; `all` publishes the discovered Workers in workflow order under one production concurrency lock.
+Cookie-Worker deploy validation always checks the whole repository before publishing. A single-Worker selection then dry-runs that capsule once more; `all` deploys the Workers in the tier order `workers/manifest.json` gives them, under one production concurrency lock. For each Worker the workflow synchronizes the secrets its manifest entry lists, deploys with the commit as the version tag, and checks its `/health` when it has a public one. `all` carries on past a Worker that fails, skips any Worker that binds an entrypoint of one that failed, lists every result in the run summary, and fails the run if any Worker was not deployed.
 
 ## Validation commands
 
@@ -27,6 +27,7 @@ Cookie-Worker deploy validation always checks the whole repository before publis
     ```sh
     npm run format:check
     npm run lint
+    npm run knip
     npm run test:unit -- --run
     npm run build
     npm run test:e2e
@@ -36,9 +37,10 @@ Cookie-Worker deploy validation always checks the whole repository before publis
     ```sh
     npm run format:check
     npm run lint
+    npm run knip
     npm run types -- --all --check
     npm run typecheck
-    npm test
+    npm run test:db
     npm run dry-run -- --all
     ```
   </Tab>
@@ -75,11 +77,13 @@ Cookie-Worker deploy validation always checks the whole repository before publis
 
 ## Deploying Worker and schema changes
 
-1. Apply any migration first: merge it to Cookie-Worker's `main` and wait for `Migrate Database` to succeed. Runtime code must tolerate the old schema until the migration is present.
+1. Apply any migration first: merge it to Cookie-Worker's `main` and wait for `Migrate Database` to succeed. It runs after `Lint and Test` passes for that push, so a migration whose tests fail is not applied. `Deploy` refuses to run while a migration in its commit is not recorded in production. Make schema changes in two steps (add first, remove in a later migration) so Workers still running the older code keep working.
 2. Run the Cookie-Worker validation suite and a selected-worker dry-run.
-3. Dispatch `Deploy` with `all` or the exact directory name under `workers/`.
+3. Dispatch `Deploy` with `all` or the exact directory name under `workers/`. Merging does not deploy a Worker; nothing reaches production until this step. When the change touches shared code or a dependency, deploy one Worker first and check its real requests (errors and cancelled or timed-out invocations in Cloudflare's Workers observability, and Sentry) before deploying the rest. `/health` and CI stay green when database requests hang, because neither makes a database request through Hyperdrive.
 4. Verify the changed path in production. For inbound mail, confirm forwarding, durable storage, classification, and indexing; for browser APIs, confirm Auth0, CORS, and the custom domain; for service bindings, verify both caller and target logs.
 5. Inspect Sentry by `service` and `operation` tags, and the Worker's Honeycomb dataset for latency. [Observability](/observability) lists every signal and where it lands.
+
+A Worker that was rolled back in Cloudflare needs its next deploy to be for that Worker alone, with the workflow's `after_rollback` input set: Cloudflare refuses secret changes while the newest version is not the live one, so the workflow deploys the code before it synchronizes the secrets.
 
 Cookie-Worker's `RUNBOOK.md` contains the detailed production, search-repair, rotation, incident, and rollback checklists.
 
@@ -211,7 +215,8 @@ without contacting the provider to send again. An uncertain delivery needs
 operator review before any replacement send. Preserve the new ledger and queue
 tables during application rollback.
 
-Dependency audits run in pull-request CI. Cookie-Docs has one temporary
-unpatched transitive CLI advisory documented in `SECURITY.md`; its exception
-expires on 20 November 2026. The documentation check workflow builds pull
+Dependency audits run in pull-request CI. Cookie-Docs' audit
+(`scripts/audit-dependencies.mjs`) fails on any advisory `npm audit` reports and
+holds no exceptions; `SECURITY.md` records the overrides that keep it clean.
+The documentation check workflow builds pull
 requests without deploying GitHub Pages.

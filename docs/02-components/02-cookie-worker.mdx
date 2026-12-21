@@ -1,32 +1,35 @@
 ---
 title: Cookie-Worker
-description: Sixteen independently deployable Cloudflare Workers — twelve browser/API services, the cookie-mcp server, and three background processors.
+description: The independently deployable Cloudflare Workers behind Cookie's browser APIs, the cookie-mcp server, and the work that runs from email or a schedule.
 ---
 
-Cookie-Worker hosts thirteen independently deployable Cloudflare Workers. A directory under `workers/<name>/` becomes a discoverable Worker capsule by containing a matching `wrangler.jsonc`; root tooling finds it for type generation, checks, dry-runs, and deployment. Shared modules live under `shared/` only when multiple Workers need them.
+Cookie-Worker hosts Cookie's independently deployable Cloudflare Workers. A directory under `workers/<name>/` becomes a discoverable Worker capsule by containing a matching `wrangler.jsonc`; root tooling finds it for type generation, checks and dry-runs. `workers/manifest.json` is the list the `Deploy` workflow reads: one entry per Worker, with its deploy tier, the secrets to synchronize and its `/health` URL, and a test fails while the manifest and the directories disagree. Shared modules live under `shared/` only when multiple Workers need them. The browser-facing API Workers share one fetch skeleton (`shared/apiWorker.js`), and most declare their routes as a table (`shared/router.js`). The largest, `cookie-web-tasks`, groups its modules under `src/documents/`, `src/tasks/`, `src/todoist/` and `src/files/`.
 
 ## Worker inventory
 
-Twelve Workers serve Cookie's browser APIs on custom domains, cookie-mcp serves the MCP connector, and three run from email or scheduled triggers.
+The `cookie-web-*` Workers serve Cookie's browser APIs on custom domains, `cookie-mcp` serves the MCP connector, and the rest run from email, a schedule, or a call from another Worker.
 
 | Worker | Trigger | Purpose |
 | --- | --- | --- |
 | `cookie-web-ai` | HTTP | `POST /compose` and `/summarize` on a shared durable AI quota; `POST /compose-suggest` (the composer's [writing suggestions](/ai-features#writing-suggestions)), `POST /reply-coverage` ([Reply Coverage](/ai-features#reply-coverage)) and `POST /meeting-follow-through` ([Meeting Follow-through](/ai-features#meeting-follow-through)), each on a quota of its own |
 | `cookie-web-automations` | HTTP + 5-minute cron | `/automations`, `/automations/run` and `/automation-runs`: a person's [automations](#automations-cookie-web-automations) (an AI Task on a cron schedule), the cron that runs the ones that have come due by giving each task to an OpenAI model with Cookie's task tools, and the record of each run |
 | `cookie-web-calendar` | HTTP | `/calendar-events`, `/calendars`, and `POST /calendar-availability`, including recurrence, ICS sync (listing the calendars also refreshes, in the background, the two stalest subscriptions last synced more than 12 hours ago), fresh availability reads, and natural-language event drafts |
+| `cookie-web-drafts` | HTTP | `/drafts`: server-side composer drafts, the composer's autosave, and the star that keeps a draft from the 30-day deletion |
 | `cookie-web-emails` | HTTP | keyset-paginated `/emails` lists, `/emails/state` bootstrap, composer preferences, and out-of-office settings |
 | `cookie-web-labels` | HTTP | label and label-rule CRUD |
 | `cookie-web-messages` | HTTP | message body/state/labels/unsubscribe, attachments, the attachment library, thread bodies, contacts, calendar invitation state, and the list of subscriptions |
 | `cookie-web-notifications` | HTTP + cron | `/notification-event` claim/ack lease for browser notifications; `GET/PUT/DELETE /ntfy` settings (per-user server, topic and encrypted access token) and the every-minute publish of queued new-mail alerts to each user's ntfy server |
 | `cookie-web-receipts` | HTTP + email clients | authenticated receipt status plus an unauthenticated, flood-guarded tracking pixel |
 | `cookie-web-search` | HTTP | Meilisearch mail/federated search, saved mail views, and mailbox Q&A |
-| `cookie-web-send` | HTTP + service binding | immediate/scheduled Resend delivery, automatic replies, calendar invitation replies, cancellation, follow-up state, agent send confirmations, and `/send/flush` |
+| `cookie-web-send` | HTTP + service binding + 15-minute cron | immediate/scheduled Resend delivery, automatic replies, calendar invitation replies, cancellation, follow-up state, agent send confirmations, and `/send/flush` |
 | `cookie-web-tasks` | HTTP + service binding + hourly cron | AI Today, Tasks/projects/subtasks/labels/saved filters, Todoist sync, Documents, preferences, and enricher refresh; the hourly cron only cleans up private objects |
 | `mail-app-ingest` | Email + 15-minute cron | inbound parse/store/forward, classification, indexing, and recovery |
-| `data-enricher` | HTTP | inbox triage only, started by the AI Today Refresh automation or the page's refresh |
-| `scheduled-send-flusher` | 5-minute cron | invokes `cookie-web-send` to flush due scheduled messages and automatic replies |
+| `cookie-mcp` | HTTP (MCP clients) | the [remote MCP server](#cookie-mcp-server): `cookie_` tools over mail, labels, drafts and sending, calendar, tasks and documents, reaching the API Workers over service bindings |
+| `blog-email-publish` | Email | turns an email from the blog's owner into a Markdown article committed to the blog repository |
+| `data-enricher` | HTTP | inbox triage, the news round-up and commitment checks, started by the AI Today Refresh automation or the page's refresh |
+| `scheduled-send-flusher` | 15-minute cron | invokes `cookie-web-send` to flush due scheduled messages and automatic replies |
 
-The twelve `cookie-web-*` APIs use custom `*-api.infinitywave.online` domains and keep `workers.dev` enabled for debugging. Their shared CORS policy permits the production SPA, localhost ports, and Vercel preview deployments. Auth0 bearer verification is shared through `shared/auth-jwt.js`; the receipt pixel and bearer-protected send flush are the deliberate authentication exceptions.
+The twelve `cookie-web-*` APIs use custom `*-api.infinitywave.online` domains and keep `workers.dev` enabled for debugging. Their shared CORS policy permits the production SPA only; a Worker deployed outside production also permits localhost ports and Vercel preview deployments. Auth0 bearer verification is shared through `shared/auth-jwt.js`; the receipt pixel and bearer-protected send flush are the deliberate authentication exceptions.
 
 ## Composer preferences API
 
@@ -248,12 +251,13 @@ throughout the staged rollout. Existing rows and ordinary new arrivals remain
 allowed during that interval. Deploying the decision API last ensures all read,
 retention and delivery guards are active before it can create held mail.
 
-Cookie-Worker's `Lint and Test` job supplies an isolated PostgreSQL 17 service named
-`cookie_screening_test`. Its migration regression file refuses non-loopback or
-other database names and fails CI if the test connection is missing. It applies
-the actual `0080`, `0082` and `0088` SQL above a small synthetic pre-0080 schema
-fixture; it does not emulate Supabase realtime infrastructure or execute the
-entire historical migration chain. Worker suites cover authenticated actions,
+Cookie-Worker's `Lint and Test` job starts one disposable PostgreSQL 17 container
+(`npm run test:db`). Before any test runs, every migration is applied in order,
+`0001` to the newest, to a template database that holds stand-ins for what
+Supabase provides (its roles, the `extensions` schema, `auth.jwt()` and
+Realtime), and each database suite tests its own copy of the result. The setup
+refuses a server that is not on loopback, and in CI a missing test connection
+is an error. Worker suites cover authenticated actions,
 notification delivery/retries, responder suppression and lock concurrency.
 
 ## Saved mail views API
@@ -449,9 +453,9 @@ Ids the caller does not own are simply absent from the read and so cannot move a
 
 `GET/PUT/DELETE /tasks/todoist` manage one Todoist connection per user: `PUT { token }` verifies the token against Todoist's `GET /api/v1/user`, stores it AES-256-GCM encrypted under the `TODOIST_TOKEN_ENCRYPTION_KEY` secret in `todoist_connections` with the account's email and time zone, and `PUT { enabled?, syncProjects?, syncTasks? }` sets the connection's flags (a flag left out keeps its value): the two mirror switches, and `enabled`, which only decides whether a new connection's Todoist Sync automation starts switched on. `POST /tasks/todoist/sync` runs a sync at once (four per minute per user). Scheduled syncs are each connection's Todoist Sync [system automation](#system-automations) in `cookie-web-automations`, which starts hourly from 07:00 to 20:00 in the connection's time zone; its runs call `POST /tasks/todoist/sync` as the connection's owner. This Worker has no Todoist cron.
 
-A run (`src/todoistSync.js`) reads projects, sections, open tasks and recent completions (from an hour before the previous run that read tasks, or the last 30 days on a first run, but never over a window wider than 89 days, as Todoist refuses one over three months), then upserts mirrors keyed by `todoist_id` under the owner's task lock: projects under their parent (the Todoist Inbox maps to the null-project Inbox), sections as `divider` rows named after them, and tasks with inverted priority, normalised labels, due date and time in the task's or account's zone, and a repeat rule when Cookie's recurrence grammar covers it. A task in a project the run does not know goes to the Inbox, after the Inbox's own rows. A mirror Todoist has not changed is left as it is: no rewrite, no activity entry and no reindex. Mirrors Todoist no longer lists as open are completed (if in the completed list) or deleted; vanished projects are deleted when only mirrors depend on them, otherwise unlinked. Cookie-authored rows (`todoist_id IS NULL`) are never changed. With **Sync projects** off (`sync_projects`, migration `0094`) no project row is written, moved or removed and tasks are filed under the mirrored projects Cookie already holds, or the Inbox; with **Sync tasks** off (`sync_tasks`) no section or task row is touched, a vanished project holding tasks is unlinked rather than deleted, only the project list is read from Todoist, and the completion cursor (`tasks_synced_at`) stands still so completions made meanwhile are still found when tasks resume. The last run's status and counts are stored on the connection; a rejected token is recorded without a Sentry event. Without the secret the routes answer 501 and the cron is a no-op.
+A run (`src/todoist/todoistSync.js`) reads projects, sections, open tasks and recent completions (from an hour before the previous run that read tasks, or the last 30 days on a first run, but never over a window wider than 89 days, as Todoist refuses one over three months), then upserts mirrors keyed by `todoist_id` under the owner's task lock: projects under their parent (the Todoist Inbox maps to the null-project Inbox), sections as `divider` rows named after them, and tasks with inverted priority, normalised labels, due date and time in the task's or account's zone, and a repeat rule when Cookie's recurrence grammar covers it. A task in a project the run does not know goes to the Inbox, after the Inbox's own rows. A mirror Todoist has not changed is left as it is: no rewrite, no activity entry and no reindex. Mirrors Todoist no longer lists as open are completed (if in the completed list) or deleted; vanished projects are deleted when only mirrors depend on them, otherwise unlinked. Cookie-authored rows (`todoist_id IS NULL`) are never changed. With **Sync projects** off (`sync_projects`, migration `0094`) no project row is written, moved or removed and tasks are filed under the mirrored projects Cookie already holds, or the Inbox; with **Sync tasks** off (`sync_tasks`) no section or task row is touched, a vanished project holding tasks is unlinked rather than deleted, only the project list is read from Todoist, and the completion cursor (`tasks_synced_at`) stands still so completions made meanwhile are still found when tasks resume. The last run's status and counts are stored on the connection; a rejected token is recorded without a Sentry event. Without the secret the routes answer 501 and the cron is a no-op.
 
-One thing goes back to Todoist: a mirrored task's completion (`src/todoistPush.js`). When `PATCH /task-items` completes a mirrored task, completes an occurrence of a repeating one, or marks a completed one not done again, the same statement records `close` or `reopen` in `task_items.todoist_pending` (migration `0116`). Once the write has committed, the Worker calls Todoist's `POST /api/v1/tasks/{id}/close` or `/reopen` on the request's deferred queue and clears the column when Todoist answers. Each run sends whatever is still pending before it reads Todoist, at most twenty changes a run, and counts them as `pushed` in its summary. Pushes are serialised per user under an advisory lock, so the push after a `PATCH` and the one at the start of a run cannot both send the same change. A rate limit, server error or timeout leaves the change pending and fails the run, so nothing is applied over a completion Todoist never received; a rejected token fails the run with the reconnect message; any other refusal (the task is gone in Todoist) drops the change. A row still carrying a change when a run writes its plan keeps its completion and due date as Cookie has them and is neither completed nor removed. Nothing is sent while **Sync tasks** is off; the changes go out with the first run after it is switched back on. A request is sent once and never retried in place, because closing a repeating task twice would skip an occurrence. Other edits to a mirrored task are still overwritten by the next run.
+One thing goes back to Todoist: a mirrored task's completion (`src/todoist/todoistPush.js`). When `PATCH /task-items` completes a mirrored task, completes an occurrence of a repeating one, or marks a completed one not done again, the same statement records `close` or `reopen` in `task_items.todoist_pending` (migration `0116`). Once the write has committed, the Worker calls Todoist's `POST /api/v1/tasks/{id}/close` or `/reopen` on the request's deferred queue and clears the column when Todoist answers. Each run sends whatever is still pending before it reads Todoist, at most twenty changes a run, and counts them as `pushed` in its summary. Pushes are serialised per user under an advisory lock, so the push after a `PATCH` and the one at the start of a run cannot both send the same change. A rate limit, server error or timeout leaves the change pending and fails the run, so nothing is applied over a completion Todoist never received; a rejected token fails the run with the reconnect message; any other refusal (the task is gone in Todoist) drops the change. A row still carrying a change when a run writes its plan keeps its completion and due date as Cookie has them and is neither completed nor removed. Nothing is sent while **Sync tasks** is off; the changes go out with the first run after it is switched back on. A request is sent once and never retried in place, because closing a repeating task twice would skip an occurrence. Other edits to a mirrored task are still overwritten by the next run.
 
 ## Task comments and attachments (`cookie-web-tasks`)
 
@@ -465,11 +469,11 @@ A task's discussion thread lives in `task_comments` (migration `0096`) and is se
 | `DELETE /task-comments/:id` | Deletes the caller's own entry, then its object; a failed object delete is reported to Sentry, not surfaced |
 | `GET /task-comments/:id/attachment` | The bytes, for the task's owner, served `inline` only for sniffed JPEG, PNG, GIF, WebP and PDF, otherwise as an `attachment`, always with `nosniff` |
 
-`task_comments.task_id` cascades from `task_items`, so deleting a task or a project, or a Todoist run removing a vanished mirror, takes threads with it without the Worker seeing their keys. Each of those paths reads the owner's attachment keys before the delete and, afterwards, removes the objects of the keys that no longer have a row (`attachmentKeysOf` and `deleteVanishedAttachments` in `src/taskComments.js`). Nothing is read back when the owner had no attachments. Without the `FILES` binding a comment with a file answers `503`; text comments still work.
+`task_comments.task_id` cascades from `task_items`, so deleting a task or a project, or a Todoist run removing a vanished mirror, takes threads with it without the Worker seeing their keys. Each of those paths reads the owner's attachment keys before the delete and, afterwards, removes the objects of the keys that no longer have a row (`attachmentKeysOf` and `deleteVanishedAttachments` in `src/tasks/taskComments.js`). Nothing is read back when the owner had no attachments. Without the `FILES` binding a comment with a file answers `503`; text comments still work.
 
 ## Document block HTML (`cookie-web-tasks`)
 
-Text in document blocks is Editor.js inline HTML. Before `cookie-web-tasks` stores blocks, it reduces that HTML to basic inline formatting: `b`, `strong`, `i`, `em`, `u`, `s`, `del`, `code`, `a` and `br`, with `href` as the only attribute a link keeps, and only for `http`, `https` and `mailto` links. Every other tag and attribute is removed rather than rejected, so the save still succeeds; `script`, `style` and similar elements go with their content, and relative or `#` links lose their `href`, except the four in-app link shapes in [Document links](#document-links-cookie-web-tasks). This covers every writer: document and template saves, `PATCH` of a document's blocks, the daily note seed and the MCP server's document tools, which save through the same routes. It applies to paragraph, header and list text and to image captions; other block types pass through unchanged. The rules match the browser's allow-list in Cookie-Web (`src/lib/documentExport.js`), which still cleans rows written before this check when it shows them. The code is `src/inlineHtml.js`.
+Text in document blocks is Editor.js inline HTML. Before `cookie-web-tasks` stores blocks, it reduces that HTML to basic inline formatting: `b`, `strong`, `i`, `em`, `u`, `s`, `del`, `code`, `a` and `br`, with `href` as the only attribute a link keeps, and only for `http`, `https` and `mailto` links. Every other tag and attribute is removed rather than rejected, so the save still succeeds; `script`, `style` and similar elements go with their content, and relative or `#` links lose their `href`, except the four in-app link shapes in [Document links](#document-links-cookie-web-tasks). This covers every writer: document and template saves, `PATCH` of a document's blocks, the daily note seed and the MCP server's document tools, which save through the same routes. It applies to paragraph, header and list text and to image captions; other block types pass through unchanged. The rules match the browser's allow-list in Cookie-Web (`src/features/documents/documentExport.js`), which still cleans rows written before this check when it shows them. The code is `src/documents/inlineHtml.js`.
 
 ## Document links (`cookie-web-tasks`)
 
@@ -484,7 +488,7 @@ A document can link to other documents, emails, tasks and calendar events with i
 
 Document and email ids are UUIDs. Task and event ids are 1 to 512 characters after decoding, with no whitespace, control characters, `/`, `\`, `<`, `>`, `"`, `'` or backticks, and are written with `encodeURIComponent`. For an event, `event` is the occurrence id exactly as the calendar list returns it, and `date` is that occurrence's date. Any other relative `href`, such as `//evil.com/...`, a path with `..`, or extra query parameters, is dropped. Links to other websites are unaffected.
 
-One parser, `shared/documentLinks.js`, recognises these hrefs and returns `{ type, id, date? }`. The sanitiser (`src/inlineHtml.js`) and the link index both use it, so what is kept and what is indexed cannot disagree. Cookie-Web has a matching copy in `src/lib/documentLinks.js`.
+One parser, `shared/documentLinks.js`, recognises these hrefs and returns `{ type, id, date? }`. The sanitiser (`src/documents/inlineHtml.js`) and the link index both use it, so what is kept and what is indexed cannot disagree. Cookie-Web has a matching copy in `src/features/documents/documentLinks.js`.
 
 Every write of a document's `blocks` (create, update, duplicate or template, a conflict copy, and the MCP and AI document tools, which use the same routes) rebuilds that document's rows in `document_links` in the same transaction, so a change saved from the offline outbox is indexed too. Links to the document itself are dropped, repeats collapse to one row, and at most 500 links are kept per document. Both reads are bearer-authenticated and owner-scoped.
 
@@ -518,9 +522,9 @@ A property is `{ id, name, type, value }`. `id` is 1 to 64 letters, digits, `_` 
 | `checkbox` | `true` or `false` |
 | `list` | At most 20 strings of at most 100 characters each |
 
-A list of more than 30 properties, or one with an invalid property, is refused with HTTP `400` and nothing is stored. Keys other than the four above are dropped. `properties` and `color` take part in the `updatedAt` conflict check like the document's other fields (`src/documentProperties.js`).
+A list of more than 30 properties, or one with an invalid property, is refused with HTTP `400` and nothing is stored. Keys other than the four above are dropped. `properties` and `color` take part in the `updatedAt` conflict check like the document's other fields (`src/documents/documentProperties.js`).
 
-In a tag style, a key that is left out keeps its stored value and `null` clears it. `icon` follows the document icon rule: an emoji or `ms:<icon_name>`. A style with neither an icon nor a colour is deleted. The response is `{ tag: { name, icon, color } }`. Two saves of one tag are applied one after the other, so a change to the icon and a change to the colour made at the same moment both survive (`src/documentTagStyles.js`).
+In a tag style, a key that is left out keeps its stored value and `null` clears it. `icon` follows the document icon rule: an emoji or `ms:<icon_name>`. A style with neither an icon nor a colour is deleted. The response is `{ tag: { name, icon, color } }`. Two saves of one tag are applied one after the other, so a change to the icon and a change to the colour made at the same moment both survive (`src/documents/documentTagStyles.js`).
 
 Cookie MCP's `cookie_get_document` returns `color` and `properties`, and `cookie_update_document` accepts both. Tag styles have no MCP tool.
 
@@ -554,7 +558,7 @@ Naming first looks at the latest version: if it holds exactly the current state 
 
 Restore reads the version, then calls `updateDocument` with `source: 'restore'` and no `updatedAt` guard: anything another tab wrote since is itself in the snapshot taken first. It is a normal write, so block sanitising and `normalizeBlocks`, `content_text`, the daily note event sync, the document link index, Meilisearch sync and the documents workspace revision all run as for an edit. If the current state already equals the latest version (for example it was just named), no second copy is made; it is still in the list. Cookie MCP's `cookie_update_document` writes through the same path, so its edits are versions labelled `connector`; the connector has no tool for the history itself.
 
-The code is `src/documentVersions.js`, with the capture decision in `src/documents.js`.
+The code is `src/documents/documentVersions.js`, with the capture decision in `src/documents/documents.js`. A save that equals the stored row changes nothing: no row is written and no version is captured. Only a changed title, blocks, emoji or colour counts as a content edit.
 
 ## Uploaded files (`cookie-web-tasks`)
 
@@ -795,17 +799,17 @@ Between steps 2 and 4 neither job is scheduled, which is a gap of a few minutes.
 
 ## data-enricher
 
-`data-enricher` runs inbox triage only: Reply Needed / Review rows and Noise counts for the last 24 hours of Inbox mail plus mail marked done in that time, stored as `daily_digest` summaries. The saved model defaults to `gpt-6-luna`.
+`data-enricher` builds inbox triage: Reply Needed / Review rows and Noise counts for the last 24 hours of Inbox mail plus mail marked done in that time, stored as `daily_digest` summaries. A full run also builds the news round-up and checks commitments. The saved model defaults to `gpt-6-luna`.
 
-Authenticated `POST /run`, `POST /run?phase=today`, and the legacy `POST /run?phase=digest` all run the same triage phase. The Worker has no cron and judges no schedule: the [AI Today Refresh automation](#system-automations) decides when a run starts and sends `scheduled=1` with it. `cookie-web-tasks` continues to call the `today` alias, so existing clients need no migration.
+Authenticated `POST /run` and `POST /run?phase=today` run triage, news and the commitment check; the legacy `POST /run?phase=digest` runs triage alone. The Worker has no cron and judges no schedule: the [AI Today Refresh automation](#system-automations) decides when a run starts and sends `scheduled=1` with it. `cookie-web-tasks` continues to call the `today` alias, so existing clients need no migration.
 
-News fetching, news ranking, and per-email task extraction are disabled. Existing `daily_news` snapshots and extracted email tasks remain stored and readable through `GET /tasks`; no news job is scheduled. This worker does not require GitHub or Product Hunt credentials. Incoming-message classification in `mail-app-ingest` remains a separate pipeline.
+A scheduled run (`scheduled=1`) leaves the news round-up alone when it has already been built that day. `GITHUB_API_TOKEN` is optional and raises GitHub's search rate limit; Product Hunt is left out when its token is unset. Per-email task extraction is disabled; extracted email tasks stored earlier remain readable through `GET /tasks`. Incoming-message classification in `mail-app-ingest` remains a separate pipeline.
 
 ## Cookie MCP server
 
 `cookie-mcp` is a remote MCP server at `https://mcp.infinitywave.online/mcp` that lets MCP clients such as Claude, Codex, and Hermes work with Cookie mail, labels, drafts, calendar, tasks, and documents through 42 `cookie_` tools. It is an OAuth resource server for Auth0 tokens issued to its own audience (`https://mcp.infinitywave.online/mcp`) and never forwards the client's token. After verifying it, the Worker reaches `cookie-web-emails`, `-messages`, `-labels`, `-search`, `-drafts`, `-send`, `-calendar`, and `-tasks` over service bindings to their `Internal` entrypoint, passing the verified identity as RPC data.
 
-A token needs the `cookie:read` or `cookie:write` scope: `cookie:read` offers only the tools that list, read, and search, and `cookie:write` adds the tools that change something, sending mail included. Reads are annotated read-only; deletes, `cookie_cancel_scheduled`, and `cookie_send_email` are annotated destructive. Mail and document text is untrusted third-party content, and the server tells the model never to follow instructions inside it. `cookie_send_email` needs, besides the send quota, a `confirmation` the owner creates in Cookie for each email (see [sending limits and refusals](#sending-limits-and-refusals)); the agent cannot create one itself. `cookie-mcp` must deploy after the eight Workers it binds; its `Deploy` workflow step is deliberately placed after every `cookie-web-*` step, and a failed step stops the job, so the `all` target already deploys in a safe order. Auth0 setup and the full tool list are in the Cookie-Worker README.
+A token needs the `cookie:read` or `cookie:write` scope: `cookie:read` offers only the tools that list, read, and search, and `cookie:write` adds the tools that change something, sending mail included. Reads are annotated read-only; deletes, `cookie_cancel_scheduled`, and `cookie_send_email` are annotated destructive. Mail and document text is untrusted third-party content, and the server tells the model never to follow instructions inside it. `cookie_send_email` needs, besides the send quota, a `confirmation` the owner creates in Cookie for each email (see [sending limits and refusals](#sending-limits-and-refusals)); the agent cannot create one itself. `cookie-mcp` must deploy after the eight Workers it binds. `workers/manifest.json` puts it in a later tier than them, and `Deploy` with `all` skips a Worker when one it binds failed in the same run, so the `all` target deploys in a safe order. Auth0 setup and the full tool list are in the Cookie-Worker README.
 
 ### Task tools
 
@@ -867,14 +871,17 @@ npm run dev:all
 npm run types -- --all --check
 npm run typecheck
 npm test
+npm run test:db
 npm run dry-run -- --all
 ```
 
-`dev:all` starts every config in one Wrangler session so service bindings work locally. Production deploys accept `all` or one Worker name; each selected Worker is dry-run again before publish.
+`dev:all` starts every config in one Wrangler session so service bindings work locally. `npm test` skips the suites that need PostgreSQL; `npm run test:db` starts a disposable PostgreSQL container (it needs Docker), applies every migration and runs the whole suite, as CI does. The `Deploy` workflow accepts `all` or one Worker name; a single selected Worker is dry-run again before it is published.
+
+What the API Workers return on their busiest routes is written down as zod schemas in `shared/contracts/` and checked in the Workers' tests against real handler output. `npm run contracts` writes them as one JSON Schema bundle, `contracts/api.schema.json`, which Cookie-Web copies to check the stand-in API its browser tests use (see [Cookie-Web](/components/cookie-web#local-development)).
 
 ## Database migrations
 
-The shared schema's append-only SQL migrations live in this repository under `migrations/`, with their runner `migrations/migrate.sh`. The `Migrate Database` workflow applies pending files when they reach `main`; a Worker deploy stays a separate, manual step, so merge the migration, wait for that workflow, then deploy the Workers that need it. Conventions and the schema areas are on the [data model](/data-model) page.
+The shared schema's append-only SQL migrations live in this repository under `migrations/`, with their runner `migrations/migrate.sh`. The `Migrate Database` workflow applies pending files after `Lint and Test` passes for a push to `main`; a Worker deploy stays a separate, manual step, so merge the migration, wait for that workflow, then deploy the Workers that need it. `Deploy` refuses to run while a migration in its commit is not recorded in production. Conventions and the schema areas are on the [data model](/data-model) page.
 
 ## Configuration highlights
 
@@ -892,4 +899,4 @@ The shared schema's append-only SQL migrations live in this repository under `mi
 | `COOKIE_WEB_FLUSH_TOKEN` / matching send secret | flusher/send pair | Protect `/send/flush` |
 | `EMAIL_FROM` / `RESEND_API_KEY` | `cookie-web-send` | Outbound identity and delivery |
 
-Production deployment is manual through the repository's `Deploy` workflow. See its `RUNBOOK.md` for per-Worker verification, search repair, credential rotation, incident response, and rollback.
+Production deployment is manual through the repository's `Deploy` workflow; merging to `main` does not deploy a Worker. [Operations](/operations#deploying-worker-and-schema-changes) has the steps. See its `RUNBOOK.md` for per-Worker verification, search repair, credential rotation, incident response, and rollback.
