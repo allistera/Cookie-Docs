@@ -791,6 +791,21 @@ The popup and the two sections load as their own chunks. The shared recogniser i
 
 Cookie checks when the editor opens and again after a save. Only **Add link** edits the document. Suggestions use the [tasks Worker's related document lookup](/components/cookie-worker#personal-wiki) and stay out of the way if it is unavailable.
 
+## Live Task Lists
+
+In a document, type `/` on a blank line and choose **Live task list**. Pick a project, **Inbox** or a saved filter. You can put several lists in one document and change each source independently.
+
+- Select a task name to open its details. **Open in Tasks** takes you to the whole project or filter.
+- Tick a circle to complete the task. It leaves the open list and the confirmation offers **Undo**. A repeating task advances to its next occurrence and stays visible if it still matches.
+- Use **Refresh task list** to check for changes right away. Lists also update after task changes in Cookie, when you return to the tab and every five minutes while the tab is visible.
+- The document saves the list source and its name. Completing a task leaves document history alone. A restored document shows the current tasks. Markdown and PDF exports show the saved list name.
+
+### Turn a checklist item into a task
+
+Choose **Turn into task** beside a checklist item, including one nested under another item. Cookie fills in the task name from that line. Choose a project and date if you like, then select **Add task**. The default destination is Inbox and the default date is Someday.
+
+The original line keeps its formatting and gains an **Open task** link. Its circle now completes or reopens the task, and the task links back to the document. The checklist text and task name can be edited separately. Remove the **Open task** link to return to a normal checklist item. The task stays in Tasks.
+
 ## Tasks and unified search
 
 Cookie's Tasks app stores user-authored work separately from the overnight enricher's email-derived `tasks` rows. It supports a static Inbox, Today (including overdue work), nested projects, editable task details, completion, reassignment, due dates, Todoist-style priorities (P1 most urgent through P4 default, shown as coloured flags in the panel and coloured completion circles in the list), and subtasks through the task panel.
