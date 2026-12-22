@@ -44,8 +44,9 @@ Each private `inbox-changed` broadcast carries only `REMINDER` and an event ID.
 An enabled browser claims the reminder for 30 seconds via `POST /reminder-event`
 and acknowledges it there after display. The cron retries unacknowledged
 reminders and failed ntfy publishes independently until the five-minute window
-ends. Apply migration `0146_reminders.sql` before deploying the notifications
-Worker, then deploy Cookie-Web.
+ends. Apply migration `0146_reminders.sql`, then deploy `cookie-web-calendar`,
+`cookie-web-notifications` and Cookie-Web in that order. The calendar Worker
+preserves timed event IDs across subscription refreshes to avoid duplicate alerts.
 
 ## Daily Journal email API
 
