@@ -578,6 +578,8 @@ The code is `src/documents/documentVersions.js`, with the capture decision in `s
 
 Files uploaded to Documents are handled by `cookie-web-tasks` under `/files`. Bytes go to the private R2 bucket `cookie-files` (binding `FILES`); metadata goes to `document_files`. Any MIME type is accepted up to 25 MB, with 60 uploads per user per minute.
 
+[Document AI](/ai-features#files-in-document-ai) reads linked uploads from the same bucket and editor images from private Blob storage. `POST /document-chat` on `cookie-web-ai` requires `includeFiles: true` to read objects. It validates ownership after checking the document and quota. The response includes source names and statuses when the draft contains references.
+
 | Route | Behaviour |
 | --- | --- |
 | `GET /files?folder=<uuid\|root>` | Lists the caller's files in one folder |

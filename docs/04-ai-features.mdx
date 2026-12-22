@@ -273,10 +273,15 @@ sequenceDiagram
     participant Editor as Cookie-Web editor
     participant AI as cookie-web-ai
     participant DB as Postgres
+    participant Storage as Private Blob and R2
     participant Model as OpenAI
-    Editor->>AI: POST /document-chat (instruction, draft, history)
-    AI->>DB: Verify user and document ownership; enforce quota
-    AI->>Model: GPT-6.1 Sol, full draft, structured response
+    Editor->>AI: POST /document-chat (instruction, draft, history, includeFiles)
+    AI->>DB: Verify document ownership and quota
+    opt Include images and files
+        AI->>DB: Check referenced images and files belong to caller
+        AI->>Storage: Read owned objects
+    end
+    AI->>Model: Draft, available attachments and structured response schema
     Model-->>AI: Reply and optional proposed changes
     AI-->>Editor: Validated reply and preview
     Note over Editor: User chooses Apply changes or Create document
@@ -287,4 +292,15 @@ Document chat defaults to `gpt-6.1-sol` with medium reasoning, independently con
 
 Questions return an answer; editing instructions return a proposed document with **Preview changes** and **Apply changes**. The server never writes the proposal itself. Before applying, the client checks that the document still matches the draft used for the request; a changed draft requires a new suggestion. Accepted edits use the existing autosave and conflict-recovery flow. With no document attached, **Create document** saves the proposal as a new page.
 
-Images, drawings, spreadsheets and other non-text blocks must be preserved exactly by references to the original blocks. Model-generated text is converted from escaped Markdown into supported Editor.js blocks. Linked files and image pixels are not fetched or visually analysed. The request uses OpenAI `store: false`; chat history is held in the browser view and cleared when changing documents. Failed requests keep the typed instruction available for retry.
+The model must retain images, drawings, spreadsheets and other non-text blocks by referencing the originals. Model-generated text is converted from escaped Markdown into supported Editor.js blocks. Cookie preserves blocks containing file links even when you turn off file reading. Requests use OpenAI `store: false`. Switching documents clears the chat history in the browser. Failed requests keep the typed instruction available for retry.
+
+### Files in Document AI
+
+Insert an image in a page or [upload a file to Documents](/components/cookie-web#what-can-be-uploaded). To link an upload, type `[[` followed by at least two characters of its name in a paragraph, heading or list. Choose a match under **Files**. You can also paste a Cookie file preview URL.
+
+Open **Document AI** and ask a question such as “Do the quantities on this plan match the estimate?” **Include page images and linked files** starts checked for each page. Clear it before sending to leave out attachment contents. Previous replies remain in the conversation until you switch pages.
+
+- Cookie checks the first six distinct references in the current draft. It sends supported content to OpenAI with a total limit of 6 MiB, including up to 100,000 bytes of plain text. Repeated links share a single copy.
+- Supported formats include JPEG, PNG, WebP, static GIF, PDF, Word, Excel, PowerPoint, ODT and UTF-8 text such as Markdown, JSON and CSV. For visual details inside an Office document, attach a PDF or an image.
+- Expand **Images and files** under the reply to see what was included. The list opens automatically when a source is missing, unsupported or over the limit. If the model rejects a file, clear the checkbox and resend the same message.
+- Only uploads belonging to the signed-in account are eligible. Cookie does not follow external URLs or read neighbouring files, other pages or email attachments. Save an email attachment to Documents and link that copy to include it.

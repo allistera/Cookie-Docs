@@ -757,10 +757,10 @@ The panel is `src/components/MeetingFollowThrough.vue`; `src/features/documents/
 
 ## Document links and backlinks
 
-Typing `[[` in a document links it to a document, an email, a task or a calendar event, and every linked item lists the documents that mention it.
+Type `[[` to link a document, email, task, calendar event or uploaded file. File links open a preview or download directly and stay outside the backlinks index.
 
-- **Linking.** In a paragraph, heading or list item, `[[` followed by at least two characters opens a list at the caret of up to eight matches, grouped as Documents, Emails, Tasks and Events. Nothing is searched below two characters. It does not open in code blocks, tables, kanban or Excalidraw blocks, or outside documents. Arrow keys move, **Enter** or **Tab** inserts, **Esc** closes and leaves the typed text, and typing `]]` closes it. Choosing a row replaces `[[query` with a link carrying the item's title, followed by a space.
-- **Where matches come from.** Documents, emails and open tasks come from a keyword search (`GET /search?scope=all&mode=keyword`, debounced 150 ms, never the AI search), leaving out the document being edited. Events are matched by title in the browser, from a window of 90 days either side of today fetched on the first `[[` of an editing session. Older responses are dropped, so results never lag behind what was typed.
+- **Linking.** In a paragraph, heading or list item, `[[` followed by at least two characters opens a list at the caret of up to eight matches, grouped as Documents, Emails, Tasks, Events and Files. Nothing is searched below two characters. It does not open in code blocks, tables, kanban or Excalidraw blocks, or outside documents. Arrow keys move, **Enter** or **Tab** inserts, **Esc** closes and leaves the typed text, and typing `]]` closes it. Choosing a row replaces `[[query` with a link carrying the item's title, followed by a space.
+- **Where matches come from.** Uploaded files match by name across folders. Documents, emails and open tasks come from a keyword search (`GET /search?scope=all&mode=keyword`, debounced 150 ms, never the AI search), leaving out the document being edited. Events are matched by title in the browser, from a window of 90 days either side of today fetched on the first `[[` of an editing session. Older responses are dropped, so results never lag behind what was typed.
 - **Chips.** A link to a Cookie item shows as a chip with a type icon. Click it to open the item; a modifier-click opens a new tab. A task link carries only the task's id, so it still opens after the task moves to another project. An event link points at one occurrence, not the whole series.
 - **Deleted items.** When a document opens, its links are checked and a chip whose document, email, task or Cookie event is gone is greyed out. Clicking it shows **This item no longer exists** instead of navigating. Google Calendar events cannot be checked, so they always count as existing. Events from subscribed calendars are not offered by `[[` at all, because their ids change on every sync.
 - **Linked from.** A document lists the other documents that link to it, under **Linked from** at the bottom of the editor.
@@ -883,11 +883,11 @@ The Documents dashboard is a folder browser: it shows one folder at a time, subf
 
 | Piece | Location |
 | --- | --- |
-| Bytes | Private Cloudflare R2 bucket `cookie-files`, bound to `cookie-web-tasks` as `FILES`, keyed by `<user_id>/<uuid>` so a key never carries a client-supplied name |
+| Bytes | Private Cloudflare R2 bucket `cookie-files`, bound to `cookie-web-tasks` and `cookie-web-ai` as `FILES`, keyed by `<user_id>/<uuid>` so a key never carries a client-supplied name |
 | Metadata | `document_files` in Supabase (name, MIME type, size, folder, owner), migration `0076` |
-| Access | Only through the authenticated `cookie-web-tasks` Worker `/files` routes; the bucket is never public and every read checks ownership first |
+| Access | Downloads and previews go through authenticated `/files` routes. Document AI checks ownership before reading linked uploads. |
 
-Files are not indexed for search, cannot be tagged, and are never read by Document AI. Deleting a folder moves its files (like its documents) to the root instead of destroying them; deleting a file removes the metadata row first and then the R2 object.
+File contents are outside the search index and files cannot be tagged. [Document AI](/ai-features#files-in-document-ai) can read supported uploads linked from the current page. Deleting a folder moves its files (like its documents) to the root instead of destroying them; deleting a file removes the metadata row first and then the R2 object.
 
 ### Opening and downloading
 
