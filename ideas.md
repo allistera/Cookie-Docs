@@ -188,7 +188,7 @@ Show a preview before performing changes.
 
 ### 12. Cookie Assistant that can act
 
-The assistant answers questions about mail, documents and tasks. It cannot change anything, and a conversation is lost when the tab reloads. Automations already give a model Cookie's tools, so the chat could use the same ones.
+The assistant answers questions about mail, documents, tasks and calendar events. It cannot change anything, and a conversation is lost when the tab reloads. Automations already give a model Cookie's tools, so the chat could use the same ones.
 
 - `Reply to Sarah saying Thursday works` prepares a draft for you to send
 - `Add the actions from this email as tasks due Friday`
@@ -248,7 +248,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 ## 🔎 Search
 
 - **Search Inside Files** — Index the text of PDFs and Word files, for email attachments and uploaded files alike, so search and the assistant can find what a file says. Neither is searchable today, and scanned pages would need text recognition.
-- **Events in Search** — Add calendar events to unified search and the assistant, to answer questions like _“When did I last see the dentist?”_ Search covers mail, documents and tasks today.
 - **Richer Mail Search** — Support `OR`, `NOT`, `is:starred`, `is:unread`, `larger:` and `filename:` in mail search and saved views. Task filters already combine terms with and, or and not.
 
 ## ⚡ Automations
