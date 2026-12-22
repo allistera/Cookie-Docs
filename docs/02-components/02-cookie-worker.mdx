@@ -16,7 +16,7 @@ The `cookie-web-*` Workers serve Cookie's browser APIs on custom domains, `cooki
 | `cookie-web-calendar` | HTTP | `/calendar-events`, `/calendars`, and `POST /calendar-availability`, including recurrence, ICS sync (listing the calendars also refreshes, in the background, the two stalest subscriptions last synced more than 12 hours ago), fresh availability reads, and natural-language event drafts |
 | `cookie-web-drafts` | HTTP | `/drafts`: server-side composer drafts, the composer's autosave, and the star that keeps a draft from the 30-day deletion |
 | `cookie-web-emails` | HTTP | keyset-paginated `/emails` lists, `/emails/state` bootstrap, composer preferences, and out-of-office settings |
-| `cookie-web-labels` | HTTP | label and label-rule CRUD |
+| `cookie-web-labels` | HTTP | label and label-rule CRUD and condition previews |
 | `cookie-web-messages` | HTTP | message body/state/labels/unsubscribe, attachments, the attachment library, thread bodies, contacts, calendar invitation state, and the list of subscriptions |
 | `cookie-web-notifications` | HTTP + cron | `/notification-event` claim/ack lease for browser notifications; `GET/PUT/DELETE /ntfy` settings (per-user server, topic and encrypted access token) and the every-minute publish of queued new-mail alerts to each user's ntfy server |
 | `cookie-web-receipts` | HTTP + email clients | authenticated receipt status plus an unauthenticated, flood-guarded tracking pixel |
@@ -426,6 +426,25 @@ Meilisearch owns keyword/semantic ranking for three indexes: `messages`, `docume
 
 `task_items.source_document_id` (migration `0134`) names the document a task was suggested from by [Meeting Follow-through](/ai-features#meeting-follow-through). `POST /task-items` accepts it as `sourceDocumentId`, which must be a document the caller owns (404 otherwise), and returns `sourceDocument: { id, title }` on the new task. `GET /task-items?view=detail` returns the same field, or `null`; list reads leave it out. The title is read from the document each time, and never from another account's. Deleting the document keeps the task and clears the link (`ON DELETE SET NULL`). `cookie-web-ai` reads the column to leave out tasks already made from a document.
 
+## Habit tracking (`cookie-web-tasks`)
+
+Migration `0144_task_habits.sql` adds per-user habits and one check-in per habit and local calendar date. Each schedule records its effective date, ISO weekdays and pause state. The browser uses that history to calculate streaks.
+
+- `GET /task-habits` returns the signed-in user’s routines, schedules and check-in dates. `POST /task-habits` creates a routine.
+- `PATCH /task-habits/:id` changes the name, schedule or pause state. `DELETE /task-habits/:id` also removes the check-ins.
+- `PUT /task-habits/:id/completion` marks or clears a scheduled date. The Worker uses the browser’s IANA time zone to reject future check-ins. Retries leave one entry at most.
+
+Edits and check-ins lock the owned habit and require its current revision. A stale revision returns 409. Regular tasks, activity counts and external task sync are independent of habits.
+
+## Task templates (`cookie-web-tasks`)
+
+Migration `0143_task_templates.sql` stores [task templates](/components/cookie-web#task-templates) as owner-scoped outlines. Each step has a title, depth and optional task metadata. A blank day offset leaves the task undated. Zero means the supplied start date. The Worker calculates dates in calendar days.
+
+- `GET /task-templates` lists summaries. `GET /task-templates/:id` returns the full outline.
+- `POST /task-templates/capture` returns the selected tasks and descendants as editable steps, deduplicating parents and children selected together.
+- `POST /task-templates` creates a template. `PATCH` and `DELETE` on its ID require the current revision.
+- `POST /task-templates/:id/apply` checks the revision and the destination project, then creates all tasks and labels in one transaction under the task tree lock. The response returns root IDs and a total count. Search sync follows commit. A stale revision returns 409.
+
 ## Task dependencies (`cookie-web-tasks`)
 
 `task_dependencies` (migration `0133`) holds one row per link: `task_id` waits on `blocker_id`. Both cascade from `task_items`, so deleting either task removes the link. A task is blocked while any of its blockers has no `completed_at`; that is worked out on read, so the link survives the blocker's completion and reopening it blocks the task again.
@@ -613,6 +632,15 @@ The emails are read in one further query, and only when a file in the answer has
 A message read from `cookie-web-messages` carries its conversation: the newest 50 messages of the thread, oldest first, leaving out deleted mail and mail held or blocked by sender screening. `POST /messages` adds and removes labels with `add_label`, `remove_label` and `update_labels` (several at once, in one transaction). Each acts only on the owner's user labels: naming a system label such as Spam or Paper Trail answers `404` and changes nothing.
 
 The response also says how far the owner has read the conversation. `thread_read_through` is the arrival time of the newest message they have seen, `null` until a client first records one, and each `thread` entry has a `received_at` to compare with it. `POST /messages` with `{ id, action: "read_thread", read_through }`, where `read_through` is the newest `received_at` shown, moves the mark. It never moves back or past the current time. Mail released from sender screening counts as arriving when it was released, and when a conversation is over the 50-message limit, arrivals since the mark are kept first. Both values are UTC with microseconds, so clients should compare and return them as text, not through a millisecond date. Apply migration `0130_thread_read_through.sql` before deploying: the Worker reads the column on every `GET /messages`.
+
+## Rule simulator API
+
+Both preview endpoints accept a draft and optional `after` cursor. They authenticate the caller, verify ownership of the chosen user label and read eligible received messages newest first. Each response contains `matches` and `nextCursor`. An `alreadyApplied` flag identifies messages with the selected label or messages that are both archived and read for **Mark done**. The browser receives summaries only.
+
+- `POST /labels/rules/preview` on `cookie-web-labels` evaluates all or any conditions in PostgreSQL. The first page includes `total` matches and the number `affected` by the proposed action. Each page lists up to 20 matches.
+- `POST /rule-preview` on `cookie-web-ai` checks up to five messages independently against the draft prompt. It uses the inbound classifier and its 0.7 confidence threshold, without the other rules, labels or categories. The response includes the batch size in `checked`. A separate quota permits two batches per user per minute.
+
+Previewing never stores rules or changes message state. Deploy both HTTP Workers before Cookie-Web. This feature needs no schema change.
 
 ## Read Later API
 
