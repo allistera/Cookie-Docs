@@ -31,6 +31,12 @@ The `cookie-web-*` Workers serve Cookie's browser APIs on custom domains, `cooki
 
 The twelve `cookie-web-*` APIs use custom `*-api.infinitywave.online` domains and keep `workers.dev` enabled for debugging. Their shared CORS policy permits the production SPA only; a Worker deployed outside production also permits localhost ports and Vercel preview deployments. Auth0 bearer verification is shared through `shared/auth-jwt.js`; the receipt pixel and bearer-protected send flush are the deliberate authentication exceptions.
 
+## Daily Journal email API
+
+The authenticated `GET /emails/journal` route on `cookie-web-emails` reads significant mail for one [daily note](/components/cookie-web#daily-journal). The client sends `from` and `to` as ISO UTC timestamps for consecutive local midnights. The start is inclusive and the end exclusive. The Worker accepts 22 to 26 hours to allow for clock changes and rejects invalid ranges with HTTP 400.
+
+The query includes the signed-in user's received messages with a star, high priority or a category named Important. It includes archived mail and excludes deleted, blocked, held, unprocessed, spam and still-snoozed messages. Results are ordered by sent time, newest first. Each of up to 50 entries in `emails` contains `id`, `subject`, `from_name`, `from_address` and `sent_at`. A `truncated` flag indicates more matches. The request reads no message bodies and makes no changes to read status.
+
 ## Composer preferences API
 
 `cookie-web-emails` exposes `GET` and `PUT /emails/compose-preferences` at the `emails-api` origin. Both require the normal Auth0 bearer token. The verified issuer and `sub` identify the provisioned `users` row; an email address in the request or token never chooses the owner. Responses use `Cache-Control: private, no-store`.
