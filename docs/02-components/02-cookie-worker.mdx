@@ -627,6 +627,14 @@ Every file these routes answer with carries `source_email`:
 
 The emails are read in one further query, and only when a file in the answer has one. The Worker does not compare the uploaded bytes with the attachment's: both belong to the same person, and the link is a record of where a file was saved from, not a guarantee the two stay identical.
 
+## Contact familiarity
+
+`GET /messages/contacts` returns up to 2,000 entries with `address`, `name` and `familiar`. The directory includes first-time senders for autocomplete. [Impersonation Guard](/components/cookie-web#impersonation-guard) compares incoming mail only with established contacts. They take priority at the limit, and the result is sorted by name and address.
+
+An explicit decision on that address takes precedence. An accepted address is familiar and a blocked one is not. Otherwise, an address qualifies if the user sent it mail or received allowed, non-spam messages from it on at least two distinct UTC days. The Worker uses the server's arrival time and ignores deleted messages. The response is private and carries `Cache-Control: private, no-store`.
+
+Deploy `cookie-web-messages` before Cookie-Web. This uses the existing contact projection and needs no migration.
+
 ## Message threads and labels
 
 A message read from `cookie-web-messages` carries its conversation: the newest 50 messages of the thread, oldest first, leaving out deleted mail and mail held or blocked by sender screening. `POST /messages` adds and removes labels with `add_label`, `remove_label` and `update_labels` (several at once, in one transaction). Each acts only on the owner's user labels: naming a system label such as Spam or Paper Trail answers `404` and changes nothing.

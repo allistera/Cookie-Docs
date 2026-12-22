@@ -628,6 +628,18 @@ Files and PDFs are copied while the button reads **Uploading…**, and Send wait
 
 The menu is `src/components/AttachMenu.vue` and the picker `src/components/AttachFromCookieDialog.vue`, which loads as its own chunk the first time it is opened; `src/features/mail/cookieAttachments.js` holds the rules. Email attachments go on the message by id, which `cookie-web-drafts` and `cookie-web-send` already accept. Files and PDFs are read in the browser (`GET /files/:id/content`, `GET /documents?id=`) and sent to `POST /send/attachments` like a file from the device. [Cookie-Worker](/components/cookie-worker#attachment-library) documents the two searches, and [Operations](/operations#attach-from-cookie) the order to deploy in. The picker is not on iOS.
 
+## Impersonation Guard
+
+When you open an incoming email, Cookie puts a warning above the message if it spots any of these differences. The check also runs on messages you expand in a conversation and on posts in The Feed. It skips your sent mail.
+
+- **A familiar name with a new address.** The warning shows the address you know alongside the one on the message. Cookie checks the full display name, ignoring case and extra spaces. It skips common labels such as “Support”.
+- **A lookalike domain.** Cookie highlights a letter added, dropped, changed or swapped with its neighbour. It compares unfamiliar domains with those of your established contacts and common mail providers, using the same spelling check as [Smart Send Checks](#smart-send-checks).
+- **A misleading link.** If the words you see say `bank.example` and the link opens `bank.example.other.test`, Cookie shows both sites. Addresses like `shop.example.co.uk` and `help.example.co.uk` belong to one site. Two separately hosted sites on `github.io` count as different sites.
+
+An [established contact](/components/cookie-worker#contact-familiarity) is an address you have written to, accepted, or received allowed mail from on two different days. A first incoming message alone cannot establish the sender. If contacts are unavailable, Cookie can still check links and common mail providers.
+
+The browser compares visible link text with the first destination without visiting it or following redirects. Some newsletters use a separate site to count clicks, which can trigger a warning. Reading, replying and opening links remain available. If something looks wrong, verify the sender through another channel.
+
 ## Smart Send Checks
 
 Pressing Send, or choosing a time for Send Later, first looks over the message. If something seems wrong it is held, and a **Check before sending** panel lists why. **Keep editing** (or Escape) returns to the message and **Send anyway** (**Schedule anyway** for Send Later) lets it go. A warning disappears as soon as its cause is put right. The composer and the reply box both do this.

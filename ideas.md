@@ -100,19 +100,18 @@ Cookie receives mail sent to any address at your domain, and records which addre
 
 ## 📧 Email improvements
 
-| Feature                      | What it would do                                                                                                                                                                                                                        |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Attachment Comparison**    | Compare two versions of an attached document and highlight changes. [Proposal](#attachment-comparison-proposal) below.                                                                                                                  |
-| **Smart Snooze**             | Snooze until a particular person replies, a meeting ends or a related task is completed.                                                                                                                                                |
-| **Sender Cleanup**           | Show senders you routinely ignore and offer bulk archive, unsubscribe or notification controls.                                                                                                                                         |
-| **Impersonation Guard**      | Warn in the reader when a sender's name matches someone you know but the address is new, a domain is one slip from a familiar one, or a link's text names one site and leads to another. The incoming counterpart of Smart Send Checks. |
-| **Send-as Addresses**        | Send and reply from your other addresses, each with its own signature, and answer invitations sent to them. Cookie sends as one address today.                                                                                          |
-| **Mail History Import**      | Bring in older mail from Gmail or an mbox file, so search, the assistant, Commitments and Paper Trail cover mail from before Cookie.                                                                                                    |
-| **More Rule Actions**        | Let a rule star mail, set its category, snooze it, set an expiry, create a task or send a push. A rule can only add a tag or mark mail done today.                                                                                      |
-| **Rule Backfill**            | Apply a rule to mail already in the mailbox, after a preview. Rules act only on new arrivals today.                                                                                                                                     |
-| **Inbox Pause Everywhere**   | Keep the pause with the account so it also holds ntfy alerts and other browsers, and let it follow a schedule such as weekday evenings.                                                                                                 |
-| **Capture by Email**         | Forward or send mail to a `tasks@` or `notes@` address at your domain to create a task or a document. Only mail from your own addresses would be accepted.                                                                              |
-| **Follow Sites in The Feed** | Add RSS feeds, so blogs without a newsletter appear in The Feed beside the day's newsletters.                                                                                                                                           |
+| Feature                      | What it would do                                                                                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Attachment Comparison**    | Compare two versions of an attached document and highlight changes. [Proposal](#attachment-comparison-proposal) below.                                     |
+| **Smart Snooze**             | Snooze until a particular person replies, a meeting ends or a related task is completed.                                                                   |
+| **Sender Cleanup**           | Show senders you routinely ignore and offer bulk archive, unsubscribe or notification controls.                                                            |
+| **Send-as Addresses**        | Send and reply from your other addresses, each with its own signature, and answer invitations sent to them. Cookie sends as one address today.             |
+| **Mail History Import**      | Bring in older mail from Gmail or an mbox file, so search, the assistant, Commitments and Paper Trail cover mail from before Cookie.                       |
+| **More Rule Actions**        | Let a rule star mail, set its category, snooze it, set an expiry, create a task or send a push. A rule can only add a tag or mark mail done today.         |
+| **Rule Backfill**            | Apply a rule to mail already in the mailbox, after a preview. Rules act only on new arrivals today.                                                        |
+| **Inbox Pause Everywhere**   | Keep the pause with the account so it also holds ntfy alerts and other browsers, and let it follow a schedule such as weekday evenings.                    |
+| **Capture by Email**         | Forward or send mail to a `tasks@` or `notes@` address at your domain to create a task or a document. Only mail from your own addresses would be accepted. |
+| **Follow Sites in The Feed** | Add RSS feeds, so blogs without a newsletter appear in The Feed beside the day's newsletters.                                                              |
 
 ### Attachment Comparison proposal
 
@@ -331,7 +330,6 @@ The ideas added in December 2026 are not ranked against the table above. These l
 | Automation push notifications and plain-English schedules | Low              | High      | Two templates already ask for a push, and Cookie already turns plain English into rules, events and tasks. |
 | Working Hours                                             | Low              | Medium    | Daily Capacity and Share availability, which each hold their own hours.                                    |
 | Tasks from Email                                          | Low–Medium       | High      | The reader and the Tasks API. A task needs one new link to its email.                                      |
-| Impersonation Guard                                       | Low–Medium       | High      | Smart Send Checks, which already compare addresses with your contacts in the browser.                      |
 | Reminders                                                 | Medium           | High      | The ntfy and browser alerts that new mail already uses.                                                    |
 | Aliases                                                   | Medium           | High      | The address each email was sent to, which is already stored.                                               |
 | Cookie Assistant that can act                             | Medium–High      | Very high | The automations runner and its tools. The assistant's current model is removed on 14 January 2027.         |
