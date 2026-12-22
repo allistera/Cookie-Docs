@@ -224,10 +224,8 @@ Cookie's AI features are switched on and off in different places, and two of the
 ## 📅 Calendar and Tasks
 
 - **Focus Mode** — Pick a task, start a timer, silence non-essential notifications and display only related material.
-- **Task Templates** — Create reusable groups of tasks and subtasks for recurring processes.
 - **Travel Time** — Add preparation and travel buffers around appointments.
 - **Someday Review** — Periodically resurface tasks that have been sitting untouched.
-- **Habit Tracking** — Track recurring routines, streaks and completion history alongside regular tasks.
 - **Reminders** — Alert before an event starts and at a task's due time, through browser notifications and ntfy. Only new mail raises an alert today.
 - **Event Guests** — Invite people to a Cookie event. Cookie would send the invitation and any changes, and show who accepted, as it already answers invitations from others.
 - **Time Zones** — Give an event a time zone so it stays correct when you travel, and show a second zone beside the day and week views.
