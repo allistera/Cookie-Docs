@@ -120,7 +120,7 @@ The production SPA calls Worker custom domains declared in `src/lib/apiWorkers.j
 | `calendar-api` / `cookie-web-calendar` | calendar/event CRUD, subscriptions, sync, AI interpretation, and `POST /calendar-availability` |
 | `search-api` / `cookie-web-search` | `GET /search` for mail or federated scopes; `GET/PUT /saved-views`; `POST /chat` for the assistant drawer |
 | `tasks-api` / `cookie-web-tasks` | AI Today, task projects/items/subtasks, documents, uploaded files (`/files`), preferences, and refresh |
-| `notifications-api` / `cookie-web-notifications` | `POST /notification-event` claim/ack; `GET/PUT/DELETE /ntfy` and `POST /ntfy/test` for ntfy settings |
+| `notifications-api` / `cookie-web-notifications` | `POST /notification-event` for mail, `GET/PUT /reminders` for reminder settings, `POST /reminder-event` for reminder claims and acknowledgements, `GET/PUT/DELETE /ntfy` and `POST /ntfy/test` for ntfy settings |
 | `receipts-api` / `cookie-web-receipts` | authenticated status reads and the unauthenticated tracking pixel |
 | `send-api` / `cookie-web-send` | `POST /send`, `/send/scheduled` and `/send/follow-up` for send, schedule, cancel and follow-up reminders; attachments; Settings calls `POST /send/confirmation` for agent send confirmations; scheduled flusher calls `/send/flush` over a service binding |
 
@@ -386,6 +386,20 @@ Subscriptions is its own view at `/subscriptions`, fed by
 [Cookie-Worker](/components/cookie-worker#subscriptions) documents the API
 side, and [Operations](/operations#subscriptions) the order to deploy in.
 
+## Reminders
+
+In **Settings → Notifications → Reminders**, choose when Cookie should alert you.
+Both options start off and apply to your account.
+
+- For **Calendar events**, choose a lead time of 5, 10, 15, 30 or 60 minutes before a timed event saved in Cookie, including each occurrence of a repeating event. The time zone shown here starts with your browser's zone. When you travel, you can switch to the new zone or keep the saved one. All-day events and events read live from Google Calendar are excluded.
+- Turn on **Task due times** to get an alert when an incomplete task reaches its due time in the time zone saved on the task. A date alone does not trigger an alert.
+
+Reminders include the title. Click one to open the event or task. Turn on
+**Browser notifications** to receive them while Cookie is open and connected,
+even in a focused tab. Enable **ntfy notifications** for delivery to your topic
+even when Cookie is closed. Anyone subscribed to the topic can see the titles.
+Inbox Pause applies to mail and leaves reminders on.
+
 ## ntfy notifications
 
 Settings → Notifications → **ntfy notifications** sends a push notification for
@@ -409,7 +423,7 @@ two Cookie accounts cannot share a topic on one server. The access token is sent
 to the `cookie-web-notifications` Worker once, stored encrypted there, and never
 shown again; Settings only shows its last four characters. When the Worker has
 no `NTFY_TOKEN_ENCRYPTION_KEY`, the token field is hidden and the topic must
-accept anonymous publishing. Each alert carries the subject, a truncated
+accept anonymous publishing. Each mail alert carries the subject, a truncated
 plain-text body and a link back to the email; held, blocked, muted and
 category-silenced mail produces none, and muting a thread also drops its alerts
 still waiting to be published. Migration `0110_ntfy_user_servers.sql`

@@ -18,7 +18,7 @@ The `cookie-web-*` Workers serve Cookie's browser APIs on custom domains, `cooki
 | `cookie-web-emails` | HTTP | keyset-paginated `/emails` lists, `/emails/state` bootstrap, composer preferences, and out-of-office settings |
 | `cookie-web-labels` | HTTP | label and label-rule CRUD and condition previews |
 | `cookie-web-messages` | HTTP | message body/state/labels/unsubscribe, attachments, the attachment library, thread bodies, contacts, calendar invitation state, and the list of subscriptions |
-| `cookie-web-notifications` | HTTP + cron | `/notification-event` claim/ack lease for browser notifications; `GET/PUT/DELETE /ntfy` settings (per-user server, topic and encrypted access token) and the every-minute publish of queued new-mail alerts to each user's ntfy server |
+| `cookie-web-notifications` | HTTP + cron | `/notification-event` claim/ack lease for browser notifications; `GET/PUT/DELETE /ntfy` settings (per-user server, topic and encrypted access token) and the minute cron for mail and [reminders](#reminders) |
 | `cookie-web-receipts` | HTTP + email clients | authenticated receipt status plus an unauthenticated, flood-guarded tracking pixel |
 | `cookie-web-search` | HTTP | Meilisearch mail/federated search, saved mail views, and mailbox Q&A |
 | `cookie-web-send` | HTTP + service binding + 15-minute cron | immediate/scheduled Resend delivery, automatic replies, calendar invitation replies, cancellation, follow-up state, agent send confirmations, and `/send/flush` |
@@ -30,6 +30,22 @@ The `cookie-web-*` Workers serve Cookie's browser APIs on custom domains, `cooki
 | `scheduled-send-flusher` | 15-minute cron | invokes `cookie-web-send` to flush due scheduled messages and automatic replies |
 
 The twelve `cookie-web-*` APIs use custom `*-api.infinitywave.online` domains and keep `workers.dev` enabled for debugging. Their shared CORS policy permits the production SPA only; a Worker deployed outside production also permits localhost ports and Vercel preview deployments. Auth0 bearer verification is shared through `shared/auth-jwt.js`; the receipt pixel and bearer-protected send flush are the deliberate authentication exceptions.
+
+## Reminders
+
+`cookie-web-notifications` handles `GET /reminders` and `PUT /reminders` for
+[reminder settings](/components/cookie-web#reminders). Every minute it checks
+the previous five minutes including the current minute, using the calendar's
+recurrence rules and each task's saved due time. The worker checks the current
+schedule and settings again at delivery. Completed tasks and deleted or moved
+items drop out of the old schedule.
+
+Each private `inbox-changed` broadcast carries only `REMINDER` and an event ID.
+An enabled browser claims the reminder for 30 seconds via `POST /reminder-event`
+and acknowledges it there after display. The cron retries unacknowledged
+reminders and failed ntfy publishes independently until the five-minute window
+ends. Apply migration `0146_reminders.sql` before deploying the notifications
+Worker, then deploy Cookie-Web.
 
 ## Daily Journal email API
 

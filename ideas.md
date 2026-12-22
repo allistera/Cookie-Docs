@@ -224,7 +224,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 - **Focus Mode** — Pick a task, start a timer, silence non-essential notifications and display only related material.
 - **Travel Time** — Add preparation and travel buffers around appointments.
 - **Someday Review** — Periodically resurface tasks that have been sitting untouched.
-- **Reminders** — Alert before an event starts and at a task's due time, through browser notifications and ntfy. Only new mail raises an alert today.
 - **Event Guests** — Invite people to a Cookie event. Cookie would send the invitation and any changes, and show who accepted, as it already answers invitations from others.
 - **Time Zones** — Give an event a time zone so it stays correct when you travel, and show a second zone beside the day and week views.
 - **Richer Repeats** — Repeat an event every two weeks or on the last Friday, and change or move one occurrence without changing the rest. Tasks already repeat this way.
@@ -330,7 +329,6 @@ The ideas added in December 2026 are not ranked against the table above. These l
 | Automation push notifications and plain-English schedules | Low              | High      | Two templates already ask for a push, and Cookie already turns plain English into rules, events and tasks. |
 | Working Hours                                             | Low              | Medium    | Daily Capacity and Share availability, which each hold their own hours.                                    |
 | Tasks from Email                                          | Low–Medium       | High      | The reader and the Tasks API. A task needs one new link to its email.                                      |
-| Reminders                                                 | Medium           | High      | The ntfy and browser alerts that new mail already uses.                                                    |
 | Aliases                                                   | Medium           | High      | The address each email was sent to, which is already stored.                                               |
 | Cookie Assistant that can act                             | Medium–High      | Very high | The automations runner and its tools. The assistant's current model is removed on 14 January 2027.         |
 | Event Guests                                              | Medium–High      | High      | Calendar invitations, which Cookie already reads and answers.                                              |
