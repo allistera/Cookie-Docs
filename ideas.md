@@ -244,17 +244,11 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 ## 📄 Documents and knowledge
 
-- **Backlinks** — Link documents, emails, tasks and events using `[[...]]` references.
 - **Web Clipper** — Save articles, selected text and webpages directly into Cookie Documents.
-- **Document Version History** — Browse changes, compare revisions and restore previous versions.
 - **Voice Notes** — Record, transcribe and extract actions from spoken notes.
-- **Personal Wiki** — Automatically suggest connections between related documents.
 - **Read Later** — Save individual articles and newsletters from The Feed into a persistent reading list.
-- **Daily Journal** — Enrich daily notes with completed tasks, meetings, significant emails and personal reflections.
 - **Publish a Document** — Share a page through a private read-only link that can be replaced or revoked, as calendar feeds can.
-- **Live Task Lists** — Insert a block that shows a project's or a saved filter's tasks inside a document, ticked in place, and turn a checklist item into a real task.
 - **Import Notes** — Bring in a folder of Markdown, an Obsidian vault, or a Notion or Evernote export, keeping folders, tags and images.
-- **Files in Document AI** — Let Document AI read the images and uploaded files a page refers to. It works from the page's text only today.
 
 ## 🔎 Search
 
