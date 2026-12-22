@@ -114,8 +114,8 @@ The production SPA calls Worker custom domains declared in `src/lib/apiWorkers.j
 | --- | --- |
 | `emails-api` / `cookie-web-emails` | `GET /emails`, `GET /emails/state`, `GET/PUT /emails/compose-preferences`, `GET/PUT /emails/out-of-office` |
 | `messages-api` / `cookie-web-messages` | message read/state/unsubscribe, bodies, attachments, contacts, `GET /messages/subscriptions`, `GET /messages/attachments` |
-| `labels-api` / `cookie-web-labels` | label and label-rule CRUD |
-| `ai-api` / `cookie-web-ai` | `POST /compose`, `POST /compose-suggest`, `POST /reply-coverage`, `POST /summarize` |
+| `labels-api` / `cookie-web-labels` | label and label-rule CRUD, `POST /labels/rules/preview` |
+| `ai-api` / `cookie-web-ai` | `POST /compose`, `POST /compose-suggest`, `POST /reply-coverage`, `POST /summarize`, `POST /rule-draft`, `POST /rule-preview` |
 | `automations-api` / `cookie-web-automations` | `GET/POST/PATCH/DELETE /automations`, `POST /automations/run`, `GET /automation-runs` |
 | `calendar-api` / `cookie-web-calendar` | calendar/event CRUD, subscriptions, sync, AI interpretation, and `POST /calendar-availability` |
 | `search-api` / `cookie-web-search` | `GET /search` for mail or federated scopes; `GET/PUT /saved-views`; `POST /chat` for the assistant drawer |
@@ -127,6 +127,14 @@ The production SPA calls Worker custom domains declared in `src/lib/apiWorkers.j
 :::note
 The Cloudflare routes use clean paths instead of the former Vercel `?resource=` multiplexing. The former Vercel `/api/send` proxy has been removed; `/api/health` is the one Vercel function left.
 :::
+
+## Rule simulator
+
+In **Settings → Rules**, describe the filter and choose **Generate Rule**, or edit an existing rule. Review the conditions or AI prompt and choose an action. Select **Preview matches** to see the sender, date, subject and snippet of each matching message. Each row says what would happen or shows that the message already has the label or is already done.
+
+Condition rules count every match in received mail, including Done and Snoozed. Both previews skip spam, sent, deleted, blocked and held mail. AI rules check up to five emails per request, starting with the newest. Cookie sends the draft prompt, sender address, subject and up to 12,000 characters of each email to OpenAI. The estimate covers only the messages checked so far. Choose **Check up to 5 more** to continue.
+
+Editing the draft clears the results. Previewing leaves messages and saved rules untouched. To keep a new rule disabled, turn off **Enable when created** before clicking **Create Rule**. Enabling a rule applies it to new mail only.
 
 ## Out of office
 
@@ -725,6 +733,31 @@ When the tasks do not fit, the line turns amber and says by how much: `5h 30m of
 
 The working day is fixed at 9:00 to 17:00 and does not yet follow a setting. Everything is worked out in the browser from tasks and events already loaded for the Tasks app and the calendar: `src/features/tasks/dailyCapacity.js` holds the arithmetic, `src/composables/useCapacityEvents.js` loads the week's events in one request for every line on the page, refreshes them every five minutes while the tab is showing and moves the week on at midnight, and `src/components/DailyCapacity.vue` is the line. Cookie-iOS does not show it.
 
+## Habit Tracking
+
+Open **Tasks → Today** and choose **Add habit**. Give the routine a name and a start date. Choose **Every day**, **Weekdays**, **Weekends** or select individual days. To record earlier check-ins, set the start date to the day you began.
+
+Use the circle next to a habit to check in or undo a check-in. The total at the top counts only habits scheduled for today. Selecting a habit’s name opens its monthly calendar, current streak, best streak and total check-ins. Select a scheduled date to correct it, including in previous months.
+
+Streaks count consecutive scheduled check-ins. For a Monday, Wednesday and Friday routine, checking in on Friday and the following Monday counts as two. Missing Wednesday resets the streak when Thursday begins. Rest days and pauses leave it intact.
+
+Choose **Edit habit** to change the schedule or pause and resume the habit. Changes apply today unless you’ve already checked in, in which case they start tomorrow. Earlier dates keep their original schedule. **Delete** permanently removes the habit and its history after confirmation. Habits are private to your account and do not affect your task completion goals.
+
+## Task Templates
+
+A template keeps a reusable outline for a process such as publishing a monthly report. Each run creates a separate group of tasks. You decide when to run it.
+
+1. In Tasks, choose **Templates**, then **New template**. To reuse an existing list, select the tasks and choose **Save as template** in the selection bar.
+2. Name the template. Use **Add task** for another top-level task or **+ Subtask** beneath a parent. The **…** button opens the description, priority, labels, estimated minutes and due date settings. Moving a task moves its whole branch.
+3. Choose **Save template**. Review the outline, choose Inbox or a project, and select a start date if the template uses dates.
+4. Choose **Create** with the displayed task count. The destination opens with the new tasks ready to use.
+
+For a monthly report, leave “Collect figures” undated, set “Draft report” to **0** days after the start, and “Publish” to **2**. A start date of 3 March makes the draft due 3 March and publication due 5 March.
+
+Templates are private to your account. Each holds up to 50 tasks, including subtasks, with five levels of nesting. Saving a selection includes completed subtasks. It keeps descriptions, priorities, labels and estimates. Dates and repeats reset, and the copy starts unchecked without comments, attachments or dependencies.
+
+Reopen a saved template to use, edit or delete it. Earlier copies remain independent.
+
 ## Task Dependencies
 
 A task can be marked as blocked until another task is completed.
@@ -757,10 +790,10 @@ The panel is `src/components/MeetingFollowThrough.vue`; `src/features/documents/
 
 ## Document links and backlinks
 
-Typing `[[` in a document links it to a document, an email, a task or a calendar event, and every linked item lists the documents that mention it.
+Type `[[` to link a document, email, task, calendar event or uploaded file. File links open a preview or download directly and stay outside the backlinks index.
 
-- **Linking.** In a paragraph, heading or list item, `[[` followed by at least two characters opens a list at the caret of up to eight matches, grouped as Documents, Emails, Tasks and Events. Nothing is searched below two characters. It does not open in code blocks, tables, kanban or Excalidraw blocks, or outside documents. Arrow keys move, **Enter** or **Tab** inserts, **Esc** closes and leaves the typed text, and typing `]]` closes it. Choosing a row replaces `[[query` with a link carrying the item's title, followed by a space.
-- **Where matches come from.** Documents, emails and open tasks come from a keyword search (`GET /search?scope=all&mode=keyword`, debounced 150 ms, never the AI search), leaving out the document being edited. Events are matched by title in the browser, from a window of 90 days either side of today fetched on the first `[[` of an editing session. Older responses are dropped, so results never lag behind what was typed.
+- **Linking.** In a paragraph, heading or list item, `[[` followed by at least two characters opens a list at the caret of up to eight matches, grouped as Documents, Emails, Tasks, Events and Files. Nothing is searched below two characters. It does not open in code blocks, tables, kanban or Excalidraw blocks, or outside documents. Arrow keys move, **Enter** or **Tab** inserts, **Esc** closes and leaves the typed text, and typing `]]` closes it. Choosing a row replaces `[[query` with a link carrying the item's title, followed by a space.
+- **Where matches come from.** Uploaded files match by name across folders. Documents, emails and open tasks come from a keyword search (`GET /search?scope=all&mode=keyword`, debounced 150 ms, never the AI search), leaving out the document being edited. Events are matched by title in the browser, from a window of 90 days either side of today fetched on the first `[[` of an editing session. Older responses are dropped, so results never lag behind what was typed.
 - **Chips.** A link to a Cookie item shows as a chip with a type icon. Click it to open the item; a modifier-click opens a new tab. A task link carries only the task's id, so it still opens after the task moves to another project. An event link points at one occurrence, not the whole series.
 - **Deleted items.** When a document opens, its links are checked and a chip whose document, email, task or Cookie event is gone is greyed out. Clicking it shows **This item no longer exists** instead of navigating. Google Calendar events cannot be checked, so they always count as existing. Events from subscribed calendars are not offered by `[[` at all, because their ids change on every sync.
 - **Linked from.** A document lists the other documents that link to it, under **Linked from** at the bottom of the editor.
@@ -883,11 +916,11 @@ The Documents dashboard is a folder browser: it shows one folder at a time, subf
 
 | Piece | Location |
 | --- | --- |
-| Bytes | Private Cloudflare R2 bucket `cookie-files`, bound to `cookie-web-tasks` as `FILES`, keyed by `<user_id>/<uuid>` so a key never carries a client-supplied name |
+| Bytes | Private Cloudflare R2 bucket `cookie-files`, bound to `cookie-web-tasks` and `cookie-web-ai` as `FILES`, keyed by `<user_id>/<uuid>` so a key never carries a client-supplied name |
 | Metadata | `document_files` in Supabase (name, MIME type, size, folder, owner), migration `0076` |
-| Access | Only through the authenticated `cookie-web-tasks` Worker `/files` routes; the bucket is never public and every read checks ownership first |
+| Access | Downloads and previews go through authenticated `/files` routes. Document AI checks ownership before reading linked uploads. |
 
-Files are not indexed for search, cannot be tagged, and are never read by Document AI. Deleting a folder moves its files (like its documents) to the root instead of destroying them; deleting a file removes the metadata row first and then the R2 object.
+File contents are outside the search index and files cannot be tagged. [Document AI](/ai-features#files-in-document-ai) can read supported uploads linked from the current page. Deleting a folder moves its files (like its documents) to the root instead of destroying them; deleting a file removes the metadata row first and then the R2 object.
 
 ### Opening and downloading
 
