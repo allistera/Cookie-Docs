@@ -32,6 +32,10 @@ The `cookie-web-*` Workers serve Cookie's browser APIs on custom domains, `cooki
 
 The twelve `cookie-web-*` APIs use custom `*-api.infinitywave.online` domains and keep `workers.dev` enabled for debugging. Their shared CORS policy permits the production SPA only; a Worker deployed outside production also permits localhost ports and Vercel preview deployments. Auth0 bearer verification is shared through `shared/auth-jwt.js`; the receipt pixel and bearer-protected send flush are the deliberate authentication exceptions.
 
+## Calendar travel time
+
+Apply `0150_calendar_travel_time.sql` before deploying `cookie-web-calendar`. The [Travel time](/components/cookie-web#travel-time) fields on `/calendar-events` are `prepMinutes`, `travelBeforeMinutes` and `travelAfterMinutes`. Each takes 0–720 whole minutes on timed Cookie events. Omitted fields default to zero on creation and keep their stored values on edits, including a detached occurrence. Send zero to clear one. The availability endpoint expands each busy interval by these amounts before merging overlaps.
+
 ## Calendar repeats
 
 Apply `0149_calendar_repeats.sql` before deploying the calendar, search and notifications Workers. For [repeating events](/components/cookie-web#repeating-events), `/calendar-events` accepts `repeatInterval` for weekly events (1–12 weeks) and `repeatMonthly` for monthly weekdays, such as `-1FR` for the last Friday. Weekly intervals count from the Monday of the start week.

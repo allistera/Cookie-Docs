@@ -243,7 +243,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 ## 🔎 Search
 
-
 ## ⚡ Automations
 
 | Feature                     | Example                                                                                                                                       |
