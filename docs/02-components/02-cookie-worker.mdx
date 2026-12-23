@@ -298,11 +298,36 @@ The Worker leases work in small batches. It continues long PDFs across runs and 
 
 Deploy the migration before `file-indexer`, `cookie-web-search`, `cookie-web-messages` and `cookie-web-tasks`. The indexer uses `HYPERDRIVE`, `FILES` and `BLOB_READ_WRITE_TOKEN`. It has no public HTTP route.
 
+
+## Mail search operators
+
+`cookie-web-search/src/mailQuery.js` parses mail queries for `GET /search` (with or without `scope`) and for saved views.
+
+| Operator | Matches |
+| --- | --- |
+| words, `"a phrase"` | Subject, body, sender, recipients and labels |
+| `from:` / `sender:`, `to:` | The exact sender address, or any To/Cc/Bcc address |
+| `tag:` | A label |
+| `has:attachment` | Messages with attachments |
+| `before:YYYY-MM-DD`, `after:YYYY-MM-DD` | Sent before the date (exclusive), or on or after it |
+| `in:all\|inbox\|sent\|spam\|snoozed\|done` | A folder; without `in:`, all mail except deleted |
+| `is:starred`, `is:unread`, `is:read` | Star and read state |
+| `larger:N`, `smaller:N` | Whole-message size: bytes, or `K`/`KB`, `M`/`MB`, `G`/`GB` (1024-based). The raw MIME size, else the attachments' total, else 0 |
+| `filename:x` | An attachment whose extension (`pdf`), name word (`invoice`) or full name (`"Q3 report.pdf"`) is `x`, case-insensitive |
+
+Terms next to each other mean AND (`AND` and `&` are accepted and ignored). `OR` or `|` joins alternatives, and `NOT`, a leading `-` or a leading `!` negates the next term or bracketed group. NOT binds tightest, then AND, then OR, as in task filters. Only uppercase `OR` and `NOT` are operators. An unknown `key:value` such as `re:meeting` stays a search word.
+
+A subtree without words becomes one Meilisearch filter. Meilisearch can't OR free text inside one query, so an OR whose sides carry words expands into at most 8 branches, run as one federated multi-search on the messages index; a message matched by several branches appears once. Branches with `-words` run keyword-only, because semantic matching ignores negation. When no branch has words to rank by, mail sorts newest first. With `scope`, the documents, tasks, events and files legs run only for a plain AND of words, `tag:`, `is:starred` and the date filters.
+
+A malformed query (an unclosed bracket or quote, a dangling `OR`/`NOT`, a known operator with a bad or missing value, or more than 8 branches) returns `400` with `{ "error": "<message for the user>", "code": "invalid_query" }`. A query with nothing to search for (blank, or only `AND`) returns the empty result shape.
+
+`size_bytes` and `attachment_terms` are filterable attributes of the messages index. After changing index settings, run **Search Reindex** for `messages`.
+
 ## Saved mail views API
 
 `cookie-web-search` exposes authenticated `GET` and `PUT /saved-views` at the `search-api` origin. The verified Auth0 issuer and `sub` select the provisioned user; the request cannot choose another owner. Responses use `Cache-Control: private, no-store`. Views live under `users.prefs.savedSearchViews`, separately from categories and other preference keys; no schema migration is required.
 
-`GET` returns `{ "revision": 0, "views": [] }` when unset. `PUT` sends the full document with the revision most recently read. A view has a stable UUID `id`, a unique 1–60 character `name`, a 1–470 character `query`, and `folder` set to `all`, `inbox`, `sent`, `spam`, `snoozed`, or `done`. At most 30 views can be stored; their array order is the sidebar/command order. `query` supports words plus one each of `from:` or `sender:`, `to:`, `tag:`, `has:attachment`, `before:YYYY-MM-DD`, and `after:YYYY-MM-DD`. The folder is a separate field; a top-level `in:` in the saved query is rejected. Quoted operator values keep their contents literal, including text such as `in:inbox` within a tag value. Boolean syntax, recognized operators with unsupported prefixes such as `-from:alice`, `is:starred`, repeated operators, and malformed dates are rejected rather than treated as free text. The normal `GET /search` route remains the result API: the client appends `in:<folder>` and requests `scope=mail&mode=keyword` with `limit` and `offset`. `estimatedTotalHits` is an estimate, not an exact count.
+`GET` returns `{ "revision": 0, "views": [] }` when unset. `PUT` sends the full document with the revision most recently read. A view has a stable UUID `id`, a unique 1–60 character `name`, a 1–470 character `query`, and `folder` set to `all`, `inbox`, `sent`, `spam`, `snoozed`, or `done`. At most 30 views can be stored; their array order is the sidebar/command order. `query` accepts the [mail search operators](#mail-search-operators) except `in:`: the folder is a separate field, and `in:` anywhere in the saved query is rejected. Unknown `key:` operators, which search would keep as words, are rejected too, so a saved view never looks like it filters when it does not. Quoted operator values keep their contents literal, including text such as `in:inbox` within a tag value. The normal `GET /search` route remains the result API: the client appends `in:<folder>` (wrapping a query that contains OR in brackets first) and requests `scope=mail&mode=keyword` with `limit` and `offset`. `estimatedTotalHits` is an estimate, not an exact count.
 
 For saved-view navigation, `GET /search` opts into `pagination=verified` alongside `scope=mail&mode=keyword`. This keeps existing hybrid/federated clients unchanged. The response adds `nextOffset` (a raw indexed-hit offset, or `null`) and `scanLimitReached` (Boolean). The Worker hydrates up to `limit` owned mail results and looks ahead for one more live result before returning `nextOffset`; stale indexed hits are skipped, so clients must use the returned offset rather than calculate `offset + limit` or rely on `estimatedTotalHits`. Offsets must be decimal integers from 0 through 999. The scan is bounded to the first 1,000 indexed hits; when it reaches that bound without proving an end, `scanLimitReached: true` warns that later matches may exist. A `null` next offset with that warning is not a confirmed end-of-results.
 
