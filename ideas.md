@@ -230,7 +230,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 - **Booking Page** — Share a private link where someone picks from your free times. Cookie adds the event and emails both of you. Share availability only inserts proposed times as text.
 - **Invitation Conflicts** — Show what is already on your calendar at that time on an invitation card, and offer to propose another time.
 - **Tasks from Email** — Add an open email to Tasks with a link back to the conversation, and offer to complete the task once you reply.
-- **Commitments in Tasks and Calendar** — Show open promises on their due day in Today, Upcoming and the calendar, and turn one into a task.
 - **Meeting Notes** — Start a notes document from an event, filled in with its time and details and linked both ways.
 - **Learned Estimates** — Suggest an estimate for a new task from similar finished ones, so Daily Capacity stops counting unestimated tasks as 30 minutes.
 - **Dependency Chains** — See a project's blocked tasks as a chain, list what can be started now, and move the tasks that wait when a blocker's date moves.

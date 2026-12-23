@@ -445,6 +445,16 @@ The [saved-view API contract](/components/cookie-worker#saved-mail-views-api) de
 
 AI Today opens with a **Today's Events** card above the suggested to-dos whenever any calendar has an event today; the classic Inbox lists mail only, keeping just the next-event chip beside its tabs. The card uses the same shape as the to-dos card: a header, then one row per event with its calendar's colour dot where the checkbox would be, the time (**All day** or start and end), the title, the calendar's name, and an **Open** button that opens the event in Calendar. All-day events come first, then the rest in start order, and events already over read quieter like done mail. The card and the next-event chip share one request for the day's events, refreshed every five minutes, on focus, and at midnight; if the calendar Worker is unreachable both simply disappear.
 
+## Commitments in Tasks and Calendar
+
+**Today** and **Upcoming** show open promises on their due day. **You promised** identifies work you agreed to do. **Waiting on** identifies a promise someone made to you. Select the email subject to read the conversation.
+
+Calendar shows these promises as all-day items under **Tasks**. Open one to see the quote and the original email. The read-only calendar sidebar also shows them. Promises take no time out of your daily task capacity.
+
+Select **Turn into task** in Tasks, Calendar or **Email → Commitments**. Cookie creates one task in your Tasks Inbox with the quote, due date and a link to the email. The task takes the promise's place on the schedule. Use **Open task** in Commitments to find it again. You can also turn an undated promise into a task from Commitments.
+
+Completing the task closes the open promise. Reopening the task reopens a promise the task completed. Deleting the task brings a still-open promise back on its original day.
+
 ## Repeating events
 
 In Calendar, open **New event** and choose **Advanced**. Choose a Cookie calendar and set **Repeats**.
