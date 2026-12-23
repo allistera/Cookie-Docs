@@ -445,6 +445,19 @@ The [saved-view API contract](/components/cookie-worker#saved-mail-views-api) de
 
 AI Today opens with a **Today's Events** card above the suggested to-dos whenever any calendar has an event today; the classic Inbox lists mail only, keeping just the next-event chip beside its tabs. The card uses the same shape as the to-dos card: a header, then one row per event with its calendar's colour dot where the checkbox would be, the time (**All day** or start and end), the title, the calendar's name, and an **Open** button that opens the event in Calendar. All-day events come first, then the rest in start order, and events already over read quieter like done mail. The card and the next-event chip share one request for the day's events, refreshed every five minutes, on focus, and at midnight; if the calendar Worker is unreachable both simply disappear.
 
+## Repeating events
+
+In Calendar, open **New event** and choose **Advanced**. Choose a Cookie calendar and set **Repeats**.
+
+- For a meeting every other week, select **Weekly**, then **2 weeks** under **Every**. You can select several days in each active week. Weeks start on Monday.
+- For the last Friday of each month, select **Monthly**, then **Last** and **Friday**. You can also pick the first, second, third or fourth occurrence of a weekday, or keep the same day of the month.
+
+The first meeting falls on or after the start date. **Ends** includes the date you choose.
+
+Open a meeting to change **This occurrence**. Change the date, time or details and select **Save Event**, or drag it to another time in Day view. The meeting becomes a separate event and the original slot is skipped. **Delete occurrence** skips just that date.
+
+Choose **Entire series** to see the original start date and edit the repeat pattern or delete the series. Meetings you made separate stay on the calendar. Google Calendar manages its own repeat rules, and subscribed calendars are read-only.
+
 ## Events over several days
 
 The Calendar view's event dialog has an **End date** beside the start date, so an event can run overnight or across several days. Changing the start date moves the end date by the same number of days, and an end before the start is refused with "Choose an end after the start." For an all-day event the end date is the last day it covers, and editing only the title of a multi-day all-day event keeps all its days. A multi-day event, timed or all-day, is drawn on each day it covers, in the Calendar view and in the calendar sidebar.
