@@ -294,6 +294,18 @@ refuses a server that is not on loopback, and in CI a missing test connection
 is an error. Worker suites cover authenticated actions,
 notification delivery/retries, responder suppression and lock concurrency.
 
+## Timeline
+
+`GET /timeline?from=YYYY-MM-DD&to=YYYY-MM-DD&timeZone=Area/City` on `cookie-web-search` lists the caller's activity in a window of 1 to 31 days, `to` exclusive, with days measured in `timeZone`, which is required. The answer is `{ items, truncated }`, newest first, each item `{ id, kind, at, title, person, project, ai, ref }`, and `Cache-Control: private, no-store` (contract `timeline.items`). Kinds:
+
+- `mail_received` and `mail_sent`, from `messages`, with the sender, or the first To recipient, as `person`. Deleted, held, blocked and spam mail and scheduled sends not yet due are left out.
+- `task_created`, `task_completed`, `task_reopened` and `task_deleted`, from `task_activity`, with the task's project. A deleted task keeps its recorded title and has a null `ref`.
+- `document_created`, and `document_edited` grouped per document per local hour from `document_versions` and the document's latest content write, with `ai` set when any edit in the hour was the assistant's.
+
+`types=` (comma-separated kinds), `person=` (an email address matched against from, to, cc and bcc; mail kinds only) and `project=` (a task project id; task kinds only) narrow the list. Each source reads at most 501 rows and the merged list keeps the newest 500, setting `truncated` when more exist. A bad window, time zone, kind or project answers 400 with the reason. Migration `0152_document_versions_user_time.sql` adds the `(user_id, edited_at DESC)` index the document query uses.
+
+The assistant chat reads the same rows for questions such as "What did I work on last Tuesday?" (see AI features).
+
 ## Search inside files
 
 Migration `0148_file_search.sql` queues existing PDFs, `.doc` and `.docx` files and adds triggers for new uploads and attachments. The scheduled `file-indexer` Worker reads the private R2 object or Vercel Blob. PDFium reads PDF text and renders scanned pages for Tesseract. The English recognition model ships with the Worker. Word extraction uses the document text, including headers and footnotes.
