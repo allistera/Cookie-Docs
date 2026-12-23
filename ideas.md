@@ -47,22 +47,6 @@ Cookie would summarise:
 
 This could be particularly useful after a holiday or a busy week.
 
-### 4. Cookie Timeline
-
-Show a unified, chronological history of activity across Cookie.
-
-```text
-Today
-  09:00   Received proposal from James
-  09:15   Created task — Review proposal
-  10:30   Edited Project Requirements
-  11:00   Attended project meeting
-  11:45   Sent revised proposal
-  12:00   Completed review task
-```
-
-Filter by person, project, date or activity type. The timeline could also help answer questions like _“What did I work on last Tuesday?”_
-
 ### 5. People — Everything about one person
 
 Open a person and see everything you have going on with them. The Contact insights drawer already keeps a company, role, LinkedIn link and private note for a sender, and lists their recent emails. A People page could add:
@@ -103,7 +87,6 @@ Cookie receives mail sent to any address at your domain, and records which addre
 | Feature                      | What it would do                                                                                                                                           |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Attachment Comparison**    | Compare two versions of an attached document and highlight changes. [Proposal](#attachment-comparison-proposal) below.                                     |
-| **Smart Snooze**             | Snooze until a particular person replies, a meeting ends or a related task is completed.                                                                   |
 | **Sender Cleanup**           | Show senders you routinely ignore and offer bulk archive, unsubscribe or notification controls.                                                            |
 | **Send-as Addresses**        | Send and reply from your other addresses, each with its own signature, and answer invitations sent to them. Cookie sends as one address today.             |
 | **Mail History Import**      | Bring in older mail from Gmail or an mbox file, so search, the assistant, Commitments and Paper Trail cover mail from before Cookie.                       |
