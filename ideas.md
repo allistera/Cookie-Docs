@@ -226,7 +226,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 - **Someday Review** — Periodically resurface tasks that have been sitting untouched.
 - **Event Guests** — Invite people to a Cookie event. Cookie would send the invitation and any changes, and show who accepted, as it already answers invitations from others.
 - **Time Zones** — Give an event a time zone so it stays correct when you travel, and show a second zone beside the day and week views.
-- **Richer Repeats** — Repeat an event every two weeks or on the last Friday, and change or move one occurrence without changing the rest. Tasks already repeat this way.
 - **Working Hours** — Set your working days and hours once. Daily Capacity assumes 9:00 to 17:00, and Share availability asks each time.
 - **Booking Page** — Share a private link where someone picks from your free times. Cookie adds the event and emails both of you. Share availability only inserts proposed times as text.
 - **Invitation Conflicts** — Show what is already on your calendar at that time on an invitation card, and offer to propose another time.
@@ -246,7 +245,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 ## 🔎 Search
 
-- **Search Inside Files** — Index the text of PDFs and Word files, for email attachments and uploaded files alike, so search and the assistant can find what a file says. Neither is searchable today, and scanned pages would need text recognition.
 - **Richer Mail Search** — Support `OR`, `NOT`, `is:starred`, `is:unread`, `larger:` and `filename:` in mail search and saved views. Task filters already combine terms with and, or and not.
 
 ## ⚡ Automations
