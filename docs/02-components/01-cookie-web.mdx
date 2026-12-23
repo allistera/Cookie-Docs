@@ -148,9 +148,26 @@ The production SPA calls Worker custom domains declared in `src/lib/apiWorkers.j
 The Cloudflare routes use clean paths instead of the former Vercel `?resource=` multiplexing. The former Vercel `/api/send` proxy has been removed; `/api/health` is the one Vercel function left.
 :::
 
+## Rule actions
+
+A rule in **Settings → Rules** can do several things to the mail it matches. Under **Then**, the first action starts as a tag; **+ Add action** adds more, up to ten, and the cross on each removes it. The actions are:
+
+- **Add tag**: puts a tag on the email. A rule can add several different tags.
+- **Mark done**: moves the email out of the inbox, read.
+- **Star**: stars the email.
+- **Set category**: puts the email in a category. A category you chose by hand is never replaced.
+- **Snooze**: hides the email for 1 to 30 days, until 8am in the time zone the rule was saved in.
+- **Set expiry**: treats the email as a verification code, a promotion or other mail for Email expiry, using your settings for that type. When that type is off in Settings → Email expiry, the editor says the rule won't delete anything. Paper Trail mail never expires.
+- **Create task**: adds a task to your Tasks Inbox named after the subject, with the sender in its description, either due the day the email arrived or with no date.
+- **Send push**: notifies you in the browser (and through ntfy, if you've subscribed) even in a muted thread or a category whose notifications are off. Spam, blocked senders and mail that is done or snoozed never push.
+
+Some actions can't be combined: mark done with snooze or push, snooze with push or expiry, and star with expiry. One rule has at most one category, snooze, expiry and task. The add menu leaves out what can't be added and says "Some actions can't be combined with ones already added." The rules list sums each rule up, for example **Tag Receipts · Star · Push**.
+
+Rules act on new mail only, from senders you've let in. Tasks and pushes wait until the spam check has finished and are dropped if the email is spam. When several rules match one email they all apply, oldest first; a later category, snooze or expiry replaces an earlier one, and if any rule marks the email done, no rule snoozes it or pushes it. AI rules run after the classifier, so they write last. Rules saved before these actions existed keep their single action.
+
 ## Rule simulator
 
-In **Settings → Rules**, describe the filter and choose **Generate Rule**, or edit an existing rule. Review the conditions or AI prompt and choose an action. Select **Preview matches** to see the sender, date, subject and snippet of each matching message. Each row says what would happen or shows that the message already has the label or is already done.
+In **Settings → Rules**, describe the filter and choose **Generate Rule**, or edit an existing rule. Review the conditions or AI prompt and choose its actions. Select **Preview matches** to see the sender, date, subject and snippet of each matching message. Each row lists every action the rule would take, shows when the message already has the label or is already done, and says "won't expire: Paper Trail" for receipts a rule's expiry would leave alone.
 
 Condition rules count every match in received mail, including Done and Snoozed. Both previews skip spam, sent, deleted, blocked and held mail. AI rules check up to five emails per request, starting with the newest. Cookie sends the draft prompt, sender address, subject and up to 12,000 characters of each email to OpenAI. The estimate covers only the messages checked so far. Choose **Check up to 5 more** to continue.
 
