@@ -283,7 +283,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 - Use a global keyboard shortcut for quick capture on desktop.
 - Add iOS Home Screen widgets for today's tasks and the next meeting.
 - Offer notification actions for Done, Snooze and Reply.
-- Make the sidebar order customisable.
 - Show recently viewed items across all apps.
 - Reopen the last closed email or document with a keyboard shortcut.
 - Create notification profiles for work, personal time and holidays.
