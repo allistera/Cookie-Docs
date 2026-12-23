@@ -5,6 +5,14 @@ description: The Vue 3 browser application, its Vercel health check, and its mai
 
 Cookie-Web is Cookie's browser client. Cookie-Worker owns the [shared Supabase schema](/data-model). The SPA is deployed at [mail.infinitywave.online](https://mail.infinitywave.online). Its browser-facing APIs run on the `cookie-web-*` Cloudflare Workers in Cookie-Worker; the only function left on Vercel is `/api/health`. The browser sends, schedules, cancels and sets follow-up reminders by calling the `cookie-web-send` Worker directly, posts composer attachments to that Worker's `POST /send/attachments` route and removes them with `DELETE /send/attachments/:id`, the same calls the iOS app makes.
 
+## Customise sidebar
+
+In Email, Tasks, Documents, Calendar or Automations, choose **Customise sidebar** at the bottom of the sidebar. On small screens, open **Show navigation** first. Drag a row within its list or use the up and down buttons, then choose **Save**. You can move entire sections and change the order of built-in links within a section.
+
+In Email, move a folder above **More** to keep it visible when the list is folded. Drafts stays under Sent. Empty folders and sections keep their position until they appear again. Use **Manage** under **Saved views** to reorder individual saved views.
+
+Cookie remembers each app's order in this browser. Choose **Reset order** and **Save** to restore the current app's defaults, or **Cancel** to discard edits.
+
 ## Mailbox and offline storage
 
 Components use the Pinia store in `src/stores/inbox.js`. It coordinates account changes and delegates folder loading, search, labels, reading, message changes, compose, drafts and scheduled sends to separate action modules. Those modules sit beside it in `src/stores/` (for example `mailboxFolders.js`, `mailboxSearch.js`, `mailReader.js`, `messageActions.js` and `drafts.js`). The store ignores an older refresh once a newer one has started.
@@ -272,7 +280,7 @@ rows.
 
 ## Paper Trail
 
-**Paper Trail** sits under AI Today in the Email sidebar and lists receipts,
+By default, **Paper Trail** sits below AI Today in the Email sidebar and lists receipts,
 confirmations and other transactional mail: invoices, order, purchase, booking
 and payment confirmations, refunds, shipping and delivery updates, and account
 statements. It is a second place to find that mail, not a move: each message
@@ -291,7 +299,7 @@ is not revisited, and confirmed spam is never filed.
 
 ## The Feed
 
-**The Feed** sits under Paper Trail in the Email sidebar. **Today** shows the mail
+By default, **The Feed** sits under Paper Trail in the Email sidebar. **Today** shows the mail
 carrying the **Newsletters** label that arrived today, by your device's
 calendar day. It reads like a blog rather than a list: each newsletter is a
 post, newest first, with its sender, time and subject as the heading and its
