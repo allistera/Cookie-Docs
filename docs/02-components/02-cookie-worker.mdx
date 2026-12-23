@@ -20,9 +20,10 @@ The `cookie-web-*` Workers serve Cookie's browser APIs on custom domains, `cooki
 | `cookie-web-messages` | HTTP | message body/state/labels/unsubscribe, attachments, the attachment library, thread bodies, contacts, calendar invitation state, and the list of subscriptions |
 | `cookie-web-notifications` | HTTP + cron | `/notification-event` claim/ack lease for browser notifications; `GET/PUT/DELETE /ntfy` settings (per-user server, topic and encrypted access token) and the minute cron for mail and [reminders](#reminders) |
 | `cookie-web-receipts` | HTTP + email clients | authenticated receipt status plus an unauthenticated, flood-guarded tracking pixel |
-| `cookie-web-search` | HTTP | Unified search including calendar events, saved mail views and assistant chat |
+| `cookie-web-search` | HTTP | Unified search including calendar events and file text, saved mail views and assistant chat |
 | `cookie-web-send` | HTTP + service binding + 15-minute cron | immediate/scheduled Resend delivery, automatic replies, calendar invitation replies, cancellation, follow-up state, agent send confirmations, and `/send/flush` |
 | `cookie-web-tasks` | HTTP + service binding + hourly cron | AI Today, Tasks/projects/subtasks/labels/saved filters, Todoist sync, Documents, preferences, and enricher refresh; the hourly cron only cleans up private objects |
+| `file-indexer` | Every minute | Reads private PDFs and Word files, recognizes English scans and indexes text in PostgreSQL |
 | `mail-app-ingest` | Email + 15-minute cron | inbound parse/store/forward, classification, indexing, and recovery |
 | `cookie-mcp` | HTTP (MCP clients) | the [remote MCP server](#cookie-mcp-server): `cookie_` tools over mail, labels, drafts and sending, calendar, tasks and documents, reaching the API Workers over service bindings |
 | `blog-email-publish` | Email | turns an email from the blog's owner into a Markdown article committed to the blog repository |
@@ -288,6 +289,14 @@ Realtime), and each database suite tests its own copy of the result. The setup
 refuses a server that is not on loopback, and in CI a missing test connection
 is an error. Worker suites cover authenticated actions,
 notification delivery/retries, responder suppression and lock concurrency.
+
+## Search inside files
+
+Migration `0148_file_search.sql` queues existing PDFs, `.doc` and `.docx` files and adds triggers for new uploads and attachments. The scheduled `file-indexer` Worker reads the private R2 object or Vercel Blob. PDFium reads PDF text and renders scanned pages for Tesseract. The English recognition model ships with the Worker. Word extraction uses the document text, including headers and footnotes.
+
+The Worker leases work in small batches. It continues long PDFs across runs and parks an item after three failed attempts. It accepts up to 25 MiB per object, 100,000 characters per PDF page and one million per Word document. Password-protected or malformed files can remain searchable by name alone. Text stays in indexed PostgreSQL chunks with PDF page numbers. Access follows the current owner and mail visibility. Replacing or deleting the stored object through its source row invalidates the corresponding index.
+
+Deploy the migration before `file-indexer`, `cookie-web-search`, `cookie-web-messages` and `cookie-web-tasks`. The indexer uses `HYPERDRIVE`, `FILES` and `BLOB_READ_WRITE_TOKEN`. It has no public HTTP route.
 
 ## Saved mail views API
 

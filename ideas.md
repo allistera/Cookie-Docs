@@ -245,7 +245,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 ## 🔎 Search
 
-- **Search Inside Files** — Index the text of PDFs and Word files, for email attachments and uploaded files alike, so search and the assistant can find what a file says. Neither is searchable today, and scanned pages would need text recognition.
 - **Richer Mail Search** — Support `OR`, `NOT`, `is:starred`, `is:unread`, `larger:` and `filename:` in mail search and saved views. Task filters already combine terms with and, or and not.
 
 ## ⚡ Automations
@@ -317,19 +316,3 @@ These are preliminary estimates based on Cookie's existing architecture. Each fe
 
 **Commitments** is the standout idea. Cookie already handles incoming emails, outgoing messages, tasks and follow-ups. Connecting them could help people keep track of what they've agreed to do without having to remember to create a task first.
 
-### Newer suggestions
-
-The ideas added in December 2026 are not ranked against the table above. These look like the best value among them, smallest first.
-
-| Feature                                                   | Estimated effort | Impact    | What it builds on                                                                                          |
-| --------------------------------------------------------- | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------- |
-| Automation push notifications and plain-English schedules | Low              | High      | Two templates already ask for a push, and Cookie already turns plain English into rules, events and tasks. |
-| Working Hours                                             | Low              | Medium    | Daily Capacity and Share availability, which each hold their own hours.                                    |
-| Tasks from Email                                          | Low–Medium       | High      | The reader and the Tasks API. A task needs one new link to its email.                                      |
-| Aliases                                                   | Medium           | High      | The address each email was sent to, which is already stored.                                               |
-| Cookie Assistant that can act                             | Medium–High      | Very high | The automations runner and its tools. The assistant's current model is removed on 14 January 2027.         |
-| Event Guests                                              | Medium–High      | High      | Calendar invitations, which Cookie already reads and answers.                                              |
-| Search Inside Files                                       | Medium–High      | High      | The Email attachments folder, uploaded files and the search indexes.                                       |
-| People                                                    | High             | Very high | Contact insights, Commitments and the Email attachments folder.                                            |
-
-These estimates are as preliminary as the ones above.
