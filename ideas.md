@@ -103,7 +103,6 @@ Cookie receives mail sent to any address at your domain, and records which addre
 | Feature                      | What it would do                                                                                                                                           |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Attachment Comparison**    | Compare two versions of an attached document and highlight changes. [Proposal](#attachment-comparison-proposal) below.                                     |
-| **Smart Snooze**             | Snooze until a particular person replies, a meeting ends or a related task is completed.                                                                   |
 | **Sender Cleanup**           | Show senders you routinely ignore and offer bulk archive, unsubscribe or notification controls.                                                            |
 | **Send-as Addresses**        | Send and reply from your other addresses, each with its own signature, and answer invitations sent to them. Cookie sends as one address today.             |
 | **Mail History Import**      | Bring in older mail from Gmail or an mbox file, so search, the assistant, Commitments and Paper Trail cover mail from before Cookie.                       |
