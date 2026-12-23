@@ -132,20 +132,6 @@ Allow Cookie to remember useful information about you across conversations. For 
 
 Provide a dedicated page where you can inspect, edit or remove every remembered fact.
 
-### 9. AI Today — Evening Edition
-
-Complement the existing morning dashboard with an end-of-day review.
-
-> **Your day in review**
->
-> You completed 8 tasks, cleared 34 emails and attended 3 meetings.
->
-> Two commitments remain outstanding. Tomorrow has 4 meetings and approximately 2½ hours of free time.
->
-> Your electricity bill is due on Thursday.
-
-Include a **Plan Tomorrow** button to review suggested task scheduling.
-
 ### 10. Proactive Suggestions
 
 Cookie could notice useful patterns without requiring a manually configured automation.
