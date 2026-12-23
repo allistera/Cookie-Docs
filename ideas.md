@@ -315,4 +315,3 @@ Cookie's AI features are switched on and off in different places, and two of the
 These are preliminary estimates based on Cookie's existing architecture. Each feature still needs engineering review.
 
 **Commitments** is the standout idea. Cookie already handles incoming emails, outgoing messages, tasks and follow-ups. Connecting them could help people keep track of what they've agreed to do without having to remember to create a task first.
-
