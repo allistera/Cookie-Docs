@@ -43,6 +43,21 @@ overrides that remain:
   3.5.1 for
   [GHSA-hrxw-jjj6-2g2j](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j).
 
+- The 23 December 2026 update pins domutils 2.8.0 and 3.2.2 to 4.1.2 for
+  Blume's EPUB and SVG tooling. The [4.1.0 fixes](https://github.com/fb55/domutils/releases/tag/v4.1.0)
+  cover all six traversal and feed advisories reported by CI. [4.1.2](https://github.com/fb55/domutils/releases/tag/v4.1.2)
+  also requires the patched serializer, which changes some entity encodings.
+  [3.0.0](https://github.com/fb55/domutils/releases/tag/v3.0.0) updates domhandler
+  and dom-serializer, adds ESM and tightens TypeScript types.
+  [4.0.0](https://github.com/fb55/domutils/releases/tag/v4.0.0) is ESM only.
+  The [migration details](https://github.com/fb55/domutils/pull/2272) require
+  Node 20.19 or newer and remove the deprecated findOneChild and domhandler
+  re-exports. Use the package entry point and import node classes from domhandler
+  directly. Cookie Docs has no direct imports. Use Node 22 as in CI, regenerate
+  the lockfile, clean-install, run doctor and build the static site. No visitor
+  runtime or pipeline changes are needed. Remove the override once the upstream
+  consumers accept a patched version.
+
 The dependency audit (`npm run audit:dependencies`) fails on any advisory.
 The exception it carried for
 [GHSA-hp3w-g68c-fv3c](https://github.com/advisories/GHSA-hp3w-g68c-fv3c)
