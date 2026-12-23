@@ -463,9 +463,19 @@ Each view opens `/search` with its query, `scope=mail`, `mode=keyword`, and a st
 
 The [saved-view API contract](/components/cookie-worker#saved-mail-views-api) describes the revision check and limits.
 
+## AI Today Evening Edition
+
+Open **AI Today** and choose **Evening Edition** at any time. **Your day in review** appears automatically from 18:00 until midnight in your browser's time zone. The usual dashboard stays below it.
+
+The review counts task completions, emails marked Done today that are still archived, and timed calendar events that ended today. Cookie cannot verify attendance. Select the outstanding commitment count to see open promises. The review highlights one task or promise due in the next seven days, giving bills and payments priority.
+
+Tomorrow's free time covers 09:00 to 17:00. Timed appointments, preparation, travel and scheduled tasks take up time. Overlaps count once. All-day entries leave the workday open. If the calendar is unavailable or incomplete, the review still shows the other counts and offers **Retry**.
+
+Choose **Plan Tomorrow** to preview up to five suggestions for open, unblocked tasks due by tomorrow. Tasks with a time or a repeat schedule keep their schedule. Cookie uses the task estimate, or 30 minutes when there is none. Choose **Schedule** beside one task to move its due date and time. Cookie checks the slot again first. Opening or closing the plan changes nothing.
+
 ## Today's events in AI Today
 
-AI Today opens with a **Today's Events** card above the suggested to-dos whenever any calendar has an event today; the classic Inbox lists mail only, keeping just the next-event chip beside its tabs. The card uses the same shape as the to-dos card: a header, then one row per event with its calendar's colour dot where the checkbox would be, the time (**All day** or start and end), the title, the calendar's name, and an **Open** button that opens the event in Calendar. All-day events come first, then the rest in start order, and events already over read quieter like done mail. The card and the next-event chip share one request for the day's events, refreshed every five minutes, on focus, and at midnight; if the calendar Worker is unreachable both simply disappear.
+AI Today shows a **Today's Events** card above the suggested to-dos whenever any calendar has an event today; the classic Inbox lists mail only, keeping just the next-event chip beside its tabs. The card uses the same shape as the to-dos card: a header, then one row per event with its calendar's colour dot where the checkbox would be, the time (**All day** or start and end), the title, the calendar's name, and an **Open** button that opens the event in Calendar. All-day events come first, then the rest in start order, and events already over read quieter like done mail. The card and the next-event chip share one request for the day's events, refreshed every five minutes, on focus, and at midnight; if the calendar Worker is unreachable both simply disappear.
 
 ## Commitments in Tasks and Calendar
 

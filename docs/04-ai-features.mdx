@@ -207,7 +207,9 @@ In Documents, **Follow through** asks Cookie AI to read the open notes and sugge
 
 ## AI Today
 
-Read through `cookie-web-tasks`'s `GET /tasks`; only inbox triage is rebuilt by `data-enricher`:
+AI Today reads the dashboard through `GET /tasks`. The `data-enricher` Worker rebuilds inbox triage.
+
+- [**Evening Edition**](/components/cookie-web#ai-today-evening-edition) uses `GET /tasks/evening` and `GET /calendar-events`. The browser calculates free time and suggested task slots without a model call. Choosing **Schedule** updates the selected task through `PATCH /task-items`.
 
 - **Today's Events** — the day's calendar events from `GET /calendar-events`, shown only when there is at least one, each opening in Calendar. This is a read of the calendar Worker, not an AI feature; see [Today's events in AI Today](/components/cookie-web#todays-events-in-ai-today).
 - **Suggested to-dos** — Cookie's own Tasks due today or overdue (the same `task_items` the Tasks app edits, served by `cookie-web-tasks`) plus stored extracted action items from important mail, most-pressing first. The enricher does not extract tasks. Completing or rescheduling one here updates it in the Tasks app.
