@@ -243,8 +243,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 ## 🔎 Search
 
-- **Richer Mail Search** — Support `OR`, `NOT`, `is:starred`, `is:unread`, `larger:` and `filename:` in mail search and saved views. Task filters already combine terms with and, or and not.
-
 ## ⚡ Automations
 
 | Feature                     | Example                                                                                                                                       |
@@ -280,7 +278,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 ## 📱 Smaller quality-of-life features
 
-- Drag an email directly onto a calendar time slot.
 - Copy a permanent link to any Cookie item.
 - Pin favourite searches to the sidebar.
 - Use a global keyboard shortcut for quick capture on desktop.
@@ -298,18 +295,3 @@ Cookie's AI features are switched on and off in different places, and two of the
 - Find and replace text in the open document.
 - Deliver browser notifications when Cookie is closed.
 - Keep sidebar, pause and other per-browser choices with the account.
-
-## Suggested roadmap
-
-| Priority | Feature                 | Estimated effort | Impact    |
-| -------- | ----------------------- | ---------------- | --------- |
-| 3        | Automation Dry Runs     | Medium           | High      |
-| 6        | Catch Me Up             | Medium           | High      |
-| 7        | Event-based Automations | High             | Very high |
-| 8        | Spaces                  | High             | Very high |
-| 9        | Paper Trail 2.0         | High             | Very high |
-| 10       | Cookie Memory           | High             | Very high |
-
-These are preliminary estimates based on Cookie's existing architecture. Each feature still needs engineering review.
-
-**Commitments** is the standout idea. Cookie already handles incoming emails, outgoing messages, tasks and follow-ups. Connecting them could help people keep track of what they've agreed to do without having to remember to create a task first.
