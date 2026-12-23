@@ -31,6 +31,12 @@ The `cookie-web-*` Workers serve Cookie's browser APIs on custom domains, `cooki
 
 The twelve `cookie-web-*` APIs use custom `*-api.infinitywave.online` domains and keep `workers.dev` enabled for debugging. Their shared CORS policy permits the production SPA only; a Worker deployed outside production also permits localhost ports and Vercel preview deployments. Auth0 bearer verification is shared through `shared/auth-jwt.js`; the receipt pixel and bearer-protected send flush are the deliberate authentication exceptions.
 
+## Calendar repeats
+
+Apply `0148_calendar_repeats.sql` before deploying the calendar, search and notifications Workers. For [repeating events](/components/cookie-web#repeating-events), `/calendar-events` accepts `repeatInterval` for weekly events (1–12 weeks) and `repeatMonthly` for monthly weekdays, such as `-1FR` for the last Friday. Weekly intervals count from the Monday of the start week.
+
+For Cookie calendars, pass the series ID to change the series or the expanded occurrence ID (`seriesId:YYYY-MM-DD`) to change a single date. The Worker locks the series and checks that the date still belongs to it. DELETE skips the date. PATCH skips the date and creates a standalone event in the same transaction. A stale occurrence returns HTTP 409. Search, availability, exported calendars and reminders respect the skipped dates.
+
 ## Reminders
 
 `cookie-web-notifications` handles `GET /reminders` and `PUT /reminders` for
