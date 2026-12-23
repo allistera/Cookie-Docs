@@ -241,7 +241,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 - **Web Clipper** — Save articles, selected text and webpages directly into Cookie Documents.
 - **Voice Notes** — Record, transcribe and extract actions from spoken notes.
-- **Read Later** — Save individual articles and newsletters from The Feed into a persistent reading list.
 - **Publish a Document** — Share a page through a private read-only link that can be replaced or revoked, as calendar feeds can.
 - **Import Notes** — Bring in a folder of Markdown, an Obsidian vault, or a Notion or Evernote export, keeping folders, tags and images.
 
