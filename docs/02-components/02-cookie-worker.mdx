@@ -21,7 +21,7 @@ The `cookie-web-*` Workers serve Cookie's browser APIs on custom domains, `cooki
 | `cookie-web-notifications` | HTTP + cron | `/notification-event` claim/ack lease for browser notifications; `GET/PUT/DELETE /ntfy` settings (per-user server, topic and encrypted access token) and the minute cron for mail and [reminders](#reminders) |
 | `cookie-web-receipts` | HTTP + email clients | authenticated receipt status plus an unauthenticated, flood-guarded tracking pixel |
 | `cookie-web-search` | HTTP | Unified search including calendar events and file text, saved mail views and assistant chat |
-| `cookie-web-send` | HTTP + service binding + 15-minute cron | immediate/scheduled Resend delivery, automatic replies, calendar invitation replies, cancellation, follow-up state, agent send confirmations, and `/send/flush` |
+| `cookie-web-send` | HTTP + service binding + 15-minute cron | immediate/scheduled delivery through Cloudflare Email Sending, automatic replies, calendar invitation replies, cancellation, follow-up state, agent send confirmations, and `/send/flush` |
 | `cookie-web-tasks` | HTTP + service binding + hourly cron | AI Today, Tasks/projects/subtasks/labels/saved filters, Todoist sync, Documents, preferences, and enricher refresh; the hourly cron only cleans up private objects |
 | `file-indexer` | Every minute | Reads private PDFs and Word files, recognizes English scans and indexes text in PostgreSQL |
 | `mail-app-ingest` | Email + 15-minute cron | inbound parse/store/forward, classification, indexing, and recovery |
@@ -120,7 +120,7 @@ database connection, so it does not consume the scheduled caller's existing
 automatic deliveries within one shared 20-second dispatch budget. Database time
 also consumes that budget; no later dispatch starts after it expires, and each
 provider timeout is limited to the remaining time (at most ten seconds). Platform
-interruption leaves committed leases recoverable on the next flush. A 22-second
+interruption leaves committed leases, which the next flush marks uncertain. A 22-second
 watchdog closes a stalled dedicated database client, leaving cleanup margin within
 Cloudflare's shared [30-second HTTP background limit](https://developers.cloudflare.com/workers/platform/limits/#duration).
 It requires a matching arrival
@@ -135,20 +135,20 @@ tracking pixel or attachments.
 Eligibility also requires the persisted envelope destination in parsed To/Cc;
 Bcc-only deliveries are suppressed. This follows the conservative recipient and
 reverse-path guidance in [RFC 3834](https://www.rfc-editor.org/rfc/rfc3834#section-4).
-Resend's high-level email API does not expose a null SMTP MAIL FROM control, so
+Cloudflare's email binding does not expose a null SMTP MAIL FROM control, so
 Cookie cannot guarantee the RFC's recommended null reverse-path. It does not fake
 a Return-Path header or claim full RFC compliance. The four-day sender cooldown
 is Cookie's explicit product policy.
 
-The state machine is `pending → sending → sent`; known first-attempt provider
+The state machine is `pending → sending → sent`; known provider
 rejections become `failed`, ineligible unattempted mail becomes `suppressed`, and
 ambiguous outcomes become `uncertain`. An atomic owner-locked claim commits a
-two-minute lease, unique claim token, stable `out-of-office/<delivery UUID>` key,
-and one reservation in the existing ten-sends-per-minute quota before dispatch.
-Retries neither charge twice nor refund a possibly consumed reservation. Unknown
-transport outcomes retry with backoff only within 23 hours of the first attempt,
-with a maximum of 12 attempts; expired or conflicting outcomes require manual
-review. The provider retains keys for [24 hours](https://resend.com/docs/dashboard/emails/idempotency-keys).
+two-minute lease, unique claim token and one reservation in the existing ten-sends-per-minute quota before dispatch.
+The provider has no idempotency key, so only an attempt that certainly sent
+nothing (a sending limit, or a sending domain that is not ready) is retried, with
+backoff, within 23 hours of the first attempt and at most 12 times, and it is not
+charged twice. An attempt without a clear answer, or one whose lease expired, is
+never sent again and requires manual review.
 An uncertain sender stays blocked until resolved, even after four days. Do not
 delete unresolved state or bypass the queue to retry at the provider.
 
@@ -172,7 +172,7 @@ blocking the `KEY SHARE` user-row checks that inbound foreign keys need. An End
 now/config/resolve waiter obtains the responder lock before borrowing any ingest
 lock, so waiting for a slow provider does not stall new inbound storage or
 forwarding. Ingest's existing five-second storage budget is unchanged. Provider
-calls remain fixed-origin and abortable at ten seconds or the remaining background
+calls stop being waited for after ten seconds or the remaining background
 budget. Successful End now means no later dispatch begins; it cannot recall a
 provider request already underway. Provider/body/header content and credentials
 are excluded from responder logs.
@@ -365,7 +365,7 @@ ICS `DURATION` values support only positive elapsed hours, minutes, and seconds 
 
 ## Sending limits and refusals
 
-`POST /send` on `cookie-web-send` allows ten immediate sends a minute per mailbox, and 300 sends or schedules in a 24-hour window on top of that; past either it answers `429`. A delivery the provider refused is `422` `DELIVERY_REJECTED` with no `Retry-After`, because the same request would only be refused again; Cookie-Web lets that draft be edited and sent again. A failure before the provider was called (an attachment that could not be read, for example) is `503` `DELIVERY_NOT_SENT`: retrying with the same request id resumes the same delivery, and the failed try does not count as a delivery attempt.
+`POST /send` on `cookie-web-send` allows ten immediate sends a minute per mailbox, and 300 sends or schedules in a 24-hour window on top of that; past either it answers `429`. A delivery the provider refused is `422` `DELIVERY_REJECTED` with no `Retry-After`, because the same request would only be refused again; Cookie-Web lets that draft be edited and sent again. A send that certainly did not go out (an attachment that could not be read, or a provider sending limit) is `503` `DELIVERY_NOT_SENT`: retrying with the same request id resumes the same delivery, and the failed try does not count as a delivery attempt.
 
 An MCP agent's `cookie_send_email` also needs a `confirmation` from the owner. The owner creates one in Cookie under Automations, MCP Server, **Send confirmations**, with **Create send confirmation**, which calls `POST /send/confirmation`: it answers a browser session only, refuses an agent with `403`, and allows ten a minute. A confirmation is 64 hex characters, valid for ten minutes and bound to the first request id it is used with, so retries of that email succeed and another email needs a new one. Without a valid confirmation, `/send` answers an agent `403` `SEND_CONFIRMATION_REQUIRED`. Browser sends never need one.
 
@@ -376,9 +376,9 @@ Every failure of `POST /send`, immediate or scheduled, is one row of this table,
 | Code | HTTP status | Meaning | May have been sent | Client |
 | --- | --- | --- | --- | --- |
 | `DELIVERY_REJECTED` | `422` | The provider refused this exact message | No | Release |
-| `DELIVERY_NOT_SENT` | `503`, `Retry-After: 5` | Recorded, but stopped before the provider was called | No, though the recorded delivery can still go out on a retry or the cron | Retry |
-| `DELIVERY_PENDING` | `503`, `Retry-After: 5` | Another attempt holds the lease, or the provider gave no clear answer. Cookie-Web also reports a send with no answer within 25 seconds, or a network failure, under this code | Maybe | Retry |
-| `DELIVERY_UNCERTAIN` | `409` | Five attempts or the 23-hour window passed without a provider answer | Maybe | Surface; never retry with a new request id |
+| `DELIVERY_NOT_SENT` | `503`, `Retry-After: 5` | Recorded, but nothing went out: it stopped before the provider was called, or a sending limit turned it away | No, though the recorded delivery can still go out on a retry or the cron | Retry |
+| `DELIVERY_PENDING` | `503`, `Retry-After: 5` | Another attempt holds the lease. Cookie-Web also reports a send with no answer within 25 seconds, or a network failure, under this code | Maybe | Retry |
+| `DELIVERY_UNCERTAIN` | `409` | The provider gave no clear answer, or the 23-hour window passed | Maybe | Surface; never retry with a new request id |
 | `DELIVERY_CONFLICT` | `409` | The request id was already used for different content | An earlier email under that id may have been | Surface |
 | `DELIVERY_REQUEST_ID_REQUIRED` | `409` | A request without a request id matches a completed send older than 24 hours | The earlier one was; this one was not | Release; a new email needs a new request id |
 | `SEND_CONFIRMATION_REQUIRED` | `403` | An agent send or schedule has no valid confirmation for this request id | No | Release |
@@ -399,7 +399,7 @@ Only `DELIVERY_PENDING` and `DELIVERY_NOT_SENT` carry `Retry-After`; the `409` c
 
 `POST /send` on `cookie-web-send` takes optional `cc` and `bcc` beside `to`. Each is a comma-separated list of addresses, as `to` is. A blank or absent line means nobody; a line that is present but unusable (an entry that is not an address, or not a string) rejects the request with `400` instead of sending without it. To, Cc and Bcc together are limited to 20 recipients.
 
-Both lines are passed to Resend as `cc` and `bcc`, kept in the delivery ledger with the rest of the frozen request, and written to the sent copy's `messages.recipients`, Bcc included. They join the idempotency key and the scheduled-send request hash only when someone is on them, so a request without copies keeps the key it had before these lines existed.
+Both lines are passed to the provider as `cc` and `bcc`, kept in the delivery ledger with the rest of the frozen request, and written to the sent copy's `messages.recipients`, Bcc included. They join the idempotency key and the scheduled-send request hash only when someone is on them, so a request without copies keeps the key it had before these lines existed.
 
 - **Send Later.** `scheduled_sends.cc_addresses` and `bcc_addresses` hold the lines until the flush delivers them. `DELETE /send/scheduled` returns them as `ccAddresses` and `bccAddresses` so the composer can reopen the message as it was.
 - **Drafts.** `cookie-web-drafts` accepts `cc` and `bcc` on `POST /drafts` and `PATCH /drafts/:id` and returns them from `GET /drafts/:id`. A client that sends neither field leaves the stored lines alone, so an older client saving over a draft does not wipe them. The list summary carries only `to`.
@@ -1049,6 +1049,6 @@ The shared schema's append-only SQL migrations live in this repository under `mi
 | `ENRICHER_TRIGGER_TOKEN` | tasks/enricher pair | Protect on-demand AI Today rebuilds |
 | `TODOIST_TOKEN_ENCRYPTION_KEY` | `cookie-web-tasks` | Encrypt stored Todoist API tokens; set once with `wrangler secret put`, not synced by the Deploy workflow |
 | `COOKIE_WEB_FLUSH_TOKEN` / matching send secret | flusher/send pair | Protect `/send/flush` |
-| `EMAIL_FROM` / `RESEND_API_KEY` | `cookie-web-send` | Outbound identity and delivery |
+| `EMAIL_FROM` | `cookie-web-send` | Outbound identity, on a domain onboarded to Cloudflare Email Sending |
 
 Production deployment is manual through the repository's `Deploy` workflow; merging to `main` does not deploy a Worker. [Operations](/operations#deploying-worker-and-schema-changes) has the steps. See its `RUNBOOK.md` for per-Worker verification, search repair, credential rotation, incident response, and rollback.

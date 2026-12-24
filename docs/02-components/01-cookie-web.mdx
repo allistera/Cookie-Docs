@@ -33,7 +33,7 @@ The browser retries queued changes without a sync banner or a decision prompt. R
 | Realtime | Supabase Realtime broadcast |
 | Search | Meilisearch hybrid/federated search |
 | AI | OpenAI Responses API |
-| Outbound email | Resend |
+| Outbound email | Cloudflare Email Sending |
 
 ## Layout
 
@@ -199,8 +199,7 @@ through Bcc is excluded so an automatic reply does not reveal a hidden recipient
 or the provider rejected it. Check the provider's delivery history, then choose
 **Verified delivered** or **Verified not delivered**. Neither action sends mail.
 Uncertain replies pause further automatic replies to that sender until resolved.
-Cookie stops retries before the provider's idempotency protection expires; it
-does not promise exactly-once delivery after an ambiguous external failure.
+Cookie retries only a reply that certainly was not sent; it does not promise exactly-once delivery after an ambiguous external failure.
 
 Settings are private to the signed-in account. A conflicting save keeps the local
 draft; **Discard edits and load latest** explicitly reloads the current revision.
@@ -719,8 +718,8 @@ The picker has three tabs and one search box:
 - **Folders** open and close as they do in the Documents sidebar. A folder opened under Files is open under Documents too.
 - **Search** looks through the whole of the open tab, not only what is on screen: uploaded files by name or indexed text, email attachments by file name, indexed text, subject or person, and documents by the words in their title and text. Results are one list, and each file or document says which folder it is in. A file search shows the 100 newest matches and says so when there are more.
 - **Tick** as many as needed, across tabs and searches, then press **Attach**. Each one becomes an ordinary attachment on the message, removed with its cross like any other.
-- **One email carries 20 files and 20 MB.** The bottom of the picker counts what is ticked against what the message already carries, and **Attach** is off when it would not fit.
-- **Greyed out** rows cannot be attached and say why: **Larger than 20 MB**, **Empty file**, **Not stored** (an email attachment whose contents were not kept at delivery) or **Already attached**.
+- **One email carries 20 files and 17 MB.** The bottom of the picker counts what is ticked against what the message already carries, and **Attach** is off when it would not fit.
+- **Greyed out** rows cannot be attached and say why: **Larger than 17 MB**, **Empty file**, **Not stored** (an email attachment whose contents were not kept at delivery) or **Already attached**.
 
 Nothing that is attached this way changes where it came from:
 
@@ -728,7 +727,7 @@ Nothing that is attached this way changes where it came from:
 - A **file** is copied. The file in Documents stays there, and later changes to it do not reach the copy.
 - A **document** is attached as `Title.pdf`, made by the same exporter as **Export PDF**. It is the document as it was when **Attach** was pressed: a document open in the editor is saved first, and later edits do not change the attachment. If that save fails the PDF is not made, and the message says which file could not be attached.
 
-Files and PDFs are copied while the button reads **Uploading…**, and Send waits for them. If one cannot be read or made, a message names it and the others are still attached. A PDF has no size until it is made, so the 20 MB total is checked for it when the message is sent.
+Files and PDFs are copied while the button reads **Uploading…**, and Send waits for them. If one cannot be read or made, a message names it and the others are still attached. A PDF has no size until it is made, so the 17 MB total is checked for it when the message is sent.
 
 The menu is `src/components/AttachMenu.vue` and the picker `src/components/AttachFromCookieDialog.vue`, which loads as its own chunk the first time it is opened; `src/features/mail/cookieAttachments.js` holds the rules. Email attachments go on the message by id, which `cookie-web-drafts` and `cookie-web-send` already accept. Files and PDFs are read in the browser (`GET /files/:id/content`, `GET /documents?id=`) and sent to `POST /send/attachments` like a file from the device. [Cookie-Worker](/components/cookie-worker#attachment-library) documents the two searches, and [Operations](/operations#attach-from-cookie) the order to deploy in. The picker is not on iOS.
 
