@@ -308,11 +308,11 @@ The assistant chat reads the same rows for questions such as "What did I work on
 
 ## Search inside files
 
-Migration `0148_file_search.sql` queues existing PDFs, `.doc` and `.docx` files and adds triggers for new uploads and attachments. The scheduled `file-indexer` Worker reads the private R2 object or Vercel Blob. PDFium reads PDF text and renders scanned pages for Tesseract. The English recognition model ships with the Worker. Word extraction uses the document text, including headers and footnotes.
+Migration `0148_file_search.sql` queues existing PDFs, `.doc` and `.docx` files and adds triggers for new uploads and attachments. The scheduled `file-indexer` Worker reads the private R2 object. PDFium reads PDF text and renders scanned pages for Tesseract. The English recognition model ships with the Worker. Word extraction uses the document text, including headers and footnotes.
 
 The Worker leases work in small batches. It continues long PDFs across runs and parks an item after three failed attempts. It accepts up to 25 MiB per object, 100,000 characters per PDF page and one million per Word document. Password-protected or malformed files can remain searchable by name alone. Text stays in indexed PostgreSQL chunks with PDF page numbers. Access follows the current owner and mail visibility. Replacing or deleting the stored object through its source row invalidates the corresponding index.
 
-Deploy the migration before `file-indexer`, `cookie-web-search`, `cookie-web-messages` and `cookie-web-tasks`. The indexer uses `HYPERDRIVE`, `FILES` and `BLOB_READ_WRITE_TOKEN`. It has no public HTTP route.
+Deploy the migration before `file-indexer`, `cookie-web-search`, `cookie-web-messages` and `cookie-web-tasks`. The indexer uses `HYPERDRIVE` and `FILES`, plus `BLOB_READ_WRITE_TOKEN` until the [old Blob store](#stored-files) is retired. It has no public HTTP route.
 
 
 ## Mail search operators
@@ -478,7 +478,7 @@ Both target Workers retain public routes for operations/debugging, so their toke
 Cloudflare Email Routing
   -> parse MIME and calendar invites
   -> store idempotently through Hyperdrive (+ deterministic label rules)
-  -> upload attachments to private Vercel Blob, best effort
+  -> upload attachments to the private cookie-files R2 bucket, best effort
   -> forward the original email
   -> waitUntil(classification + Meilisearch sync on a fresh client)
 ```
@@ -670,11 +670,17 @@ Restore reads the version, then calls `updateDocument` with `source: 'restore'` 
 
 The code is `src/documents/documentVersions.js`, with the capture decision in `src/documents/documents.js`. A save that equals the stored row changes nothing: no row is written and no version is captured. Only a changed title, blocks, emoji or colour counts as a content edit.
 
+## Stored files
+
+Mail attachments, composer uploads, document images, document files and task comment files all live in the private R2 bucket `cookie-files`, bound as `FILES`. The bucket is never public: a signed-in browser reads bytes through a Worker route that checks ownership, such as `GET /messages/attachment-content?id=` or `GET /tasks/document-image-content?url=`.
+
+The first three were in Vercel Blob until December 2026. Database rows and documents written before then still hold the old Blob URL; its pathname is the R2 object key, so the values stay as they are. New document images use the same URL shape as a label, which is never requested. While `BLOB_READ_WRITE_TOKEN` is set, a file missing from R2 is read from Blob and logged as `stored_file_blob_fallback`, deletes cover both stores, and the hourly `cookie-web-tasks` cron copies what remains and logs `blob_copy`. It never deletes from Blob.
+
 ## Uploaded files (`cookie-web-tasks`)
 
 Files uploaded to Documents are handled by `cookie-web-tasks` under `/files`. Bytes go to the private R2 bucket `cookie-files` (binding `FILES`); metadata goes to `document_files`. Any MIME type is accepted up to 25 MB, with 60 uploads per user per minute.
 
-[Document AI](/ai-features#files-in-document-ai) reads linked uploads from the same bucket and editor images from private Blob storage. `POST /document-chat` on `cookie-web-ai` requires `includeFiles: true` to read objects. It validates ownership after checking the document and quota. The response includes source names and statuses when the draft contains references.
+[Document AI](/ai-features#files-in-document-ai) reads linked uploads and editor images from the same bucket. `POST /document-chat` on `cookie-web-ai` requires `includeFiles: true` to read objects. It validates ownership after checking the document and quota. The response includes source names and statuses when the draft contains references.
 
 | Route | Behaviour |
 | --- | --- |
@@ -831,7 +837,7 @@ A confirmed unsubscribe (`status: unsubscribed` from the one-click, `mailto:` or
 | `q=<words>` | Keeps the files whose name, email subject or correspondent contains the words, whatever their case. It combines with the other three. |
 | `before=<nextCursor>` | The next page. Pages hold 100 files; `nextCursor` is `null` on the last one. A malformed cursor is a `400`. |
 
-Nothing is stored for the library. A sent message keeps its files in `attachments` like a received one, so the list is one read over `attachments` and `messages`, with `messages.is_sent` giving the direction. Trash, confirmed spam and mail that is held or blocked by sender screening are left out. `id` is the id `GET /messages/attachment-content?id=` downloads: it streams the bytes with a `Content-Disposition` carrying the original filename, and Cookie-Web saves them under that name. Blob pathnames are anonymous (`mail-attachments/<hash>/<index>`), so the signed Blob URL that `GET /messages/attachment?id=` still issues saves a file as its index, such as `1`, with no extension; `downloadable` is `false` for a file whose bytes were not stored at delivery. The private Blob URL never leaves the Worker. `correspondent` is the sender of a received file or the first `To` recipient of a sent one, with `others` counting the remaining `To` recipients, and is `null` when the mail names nobody. `unread`, `starred` and `archived` describe the email, so the client can open it from the list in the state it is in.
+Nothing is stored for the library. A sent message keeps its files in `attachments` like a received one, so the list is one read over `attachments` and `messages`, with `messages.is_sent` giving the direction. Trash, confirmed spam and mail that is held or blocked by sender screening are left out. `id` is the id `GET /messages/attachment-content?id=` downloads: it streams the bytes with a `Content-Disposition` carrying the original filename, and Cookie-Web saves them under that name. Object keys are anonymous (`mail-attachments/<hash>/<index>`), which is why the Worker supplies the name; `downloadable` is `false` for a file whose bytes were not stored at delivery. The object key never leaves the Worker. `correspondent` is the sender of a received file or the first `To` recipient of a sent one, with `others` counting the remaining `To` recipients, and is `null` when the mail names nobody. `unread`, `starred` and `archived` describe the email, so the client can open it from the list in the state it is in.
 
 `embedded` is read from the mail rather than recorded at delivery: an image on a message whose HTML shows a `cid:` picture (`src="cid:…"` or `url(cid:…)`). Ingest does not keep which parts were inline, so every image of such a message is treated as part of its body, including a photo attached to an email that also has a logo in its signature; `embedded=1` lists them all. The body is only examined for image attachments. On the production mailbox (about 570 attachments) the read takes about 40 ms.
 
@@ -1045,7 +1051,7 @@ The shared schema's append-only SQL migrations live in this repository under `mi
 | `MEILISEARCH_URL` / `MEILISEARCH_API_KEY` | search readers/writers | Hybrid indexes and write synchronization |
 | `OPENAI_API_KEY` | AI, search answer, unsubscribe, ingest, enricher, automations | Responses API; Meilisearch receives its embedder credential during reindex |
 | `SENTRY_DSN` / `SENTRY_ENVIRONMENT` | every Worker | Sanitised error reporting tagged by Worker and operation |
-| `BLOB_READ_WRITE_TOKEN` | ingest and document images | Private Vercel Blob access |
+| `BLOB_READ_WRITE_TOKEN` | Workers that read stored files | The [old Vercel Blob store](#stored-files), until it is retired |
 | `ENRICHER_TRIGGER_TOKEN` | tasks/enricher pair | Protect on-demand AI Today rebuilds |
 | `TODOIST_TOKEN_ENCRYPTION_KEY` | `cookie-web-tasks` | Encrypt stored Todoist API tokens; set once with `wrangler secret put`, not synced by the Deploy workflow |
 | `COOKIE_WEB_FLUSH_TOKEN` / matching send secret | flusher/send pair | Protect `/send/flush` |
