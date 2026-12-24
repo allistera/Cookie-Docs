@@ -37,7 +37,7 @@
           "db",
           "meili",
           "openai",
-          "resend"
+          "email-sending"
         ],
         "note": "Clients never talk to Postgres directly; services sit behind the API and Workers."
       }
@@ -163,9 +163,9 @@
       ]
     },
     {
-      "id": "resend",
+      "id": "email-sending",
       "type": "external",
-      "label": "Resend",
+      "label": "Email Sending",
       "sublabel": "outbound mail",
       "pos": [
         1060,
@@ -289,9 +289,9 @@
       "labelSegment": 2
     },
     {
-      "id": "api-resend",
+      "id": "api-email-sending",
       "from": "api",
-      "to": "resend",
+      "to": "email-sending",
       "label": "sends mail"
     },
     {
@@ -333,9 +333,9 @@
       "to": "db"
     },
     {
-      "id": "cloudflare-send-resend",
+      "id": "cloudflare-send-email-sending",
       "from": "search",
-      "to": "resend",
+      "to": "email-sending",
       "label": "outbound mail"
     }
   ],

@@ -159,7 +159,7 @@ The resulting summary is saved to the selected message's `message_ai.summary` fi
 `POST /compose` on `cookie-web-ai` accepts a user instruction, the current composer state, and an optional owned message ID for reply context — it fetches that context server-side rather than trusting whatever the browser sends. It returns a subject/body draft only:
 
 :::note
-Generation never calls Resend. The user must explicitly review, edit, and send the draft through the normal send path — in both Cookie-Web and Cookie-iOS.
+Generation never calls the mail provider. The user must explicitly review, edit, and send the draft through the normal send path — in both Cookie-Web and Cookie-iOS.
 :::
 
 ## Writing suggestions

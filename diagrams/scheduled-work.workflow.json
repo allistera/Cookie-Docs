@@ -13,10 +13,10 @@
           "cron5",
           "flusher",
           "sendapi",
-          "resend",
+          "email-sending",
           "db"
         ],
-        "note": "The flusher owns no mail-sending logic; cookie-web-send claims due rows and calls Resend."
+        "note": "The flusher owns no mail-sending logic; cookie-web-send claims due rows and calls Email Sending."
       },
       {
         "id": "daily-enrichment",
@@ -62,7 +62,7 @@
     "cron5",
     "flusher",
     "sendapi",
-    "resend"
+    "email-sending"
   ],
   "semanticChecks": {
     "allowedRoots": [
@@ -72,7 +72,7 @@
     "requiredPaths": [
       {
         "from": "cron5",
-        "to": "resend"
+        "to": "email-sending"
       },
       {
         "from": "crondaily",
@@ -111,11 +111,11 @@
       "width": 156
     },
     {
-      "id": "resend",
+      "id": "email-sending",
       "lane": "send",
       "col": 3,
       "type": "external",
-      "label": "Resend",
+      "label": "Email Sending",
       "sublabel": "outbound mail",
       "width": 132
     },
@@ -175,7 +175,7 @@
     {
       "id": "send-mail",
       "from": "sendapi",
-      "to": "resend",
+      "to": "email-sending",
       "label": "due messages",
       "variant": "emphasis"
     },
@@ -210,7 +210,7 @@
       "title": "Ownership",
       "items": [
         "scheduled-send-flusher only triggers the flush endpoint",
-        "cookie-web-send claims due rows and calls Resend"
+        "cookie-web-send claims due rows and calls Email Sending"
       ]
     },
     {
