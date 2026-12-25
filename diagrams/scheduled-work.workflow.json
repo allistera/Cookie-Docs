@@ -225,7 +225,7 @@
       "dot": "amber",
       "title": "Third cron",
       "items": [
-        "mail-app-ingest's 15-minute sweep retries stale AI enrichment",
+        "mail-app-ingest's 15-minute sweep retries AI enrichment its queue left unfinished",
         "Covered in the inbound-mail flow"
       ]
     }

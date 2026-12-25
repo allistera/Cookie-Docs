@@ -66,7 +66,7 @@ same Supabase database.
 | `cookie-web-send` | **Cloudflare** | `send-api.infinitywave.online` — outbound/scheduled delivery; called directly by Cookie-Web and Cookie-iOS, and by the flusher service binding |
 | `cookie-web-tasks` | **Cloudflare** | `tasks-api.infinitywave.online` — AI Today, Tasks, projects, and Documents |
 | `cookie-mcp` | **Cloudflare** | `mcp.infinitywave.online` — the MCP server for Claude, Codex and other MCP clients; it calls the API Workers over service bindings |
-| `mail-app-ingest` | **Cloudflare** | Email Worker on inbound mail (+ a 15-minute recovery cron) |
+| `mail-app-ingest` | **Cloudflare** | Email Worker on inbound mail (+ a retry queue and a 15-minute recovery cron) |
 | `blog-email-publish` | **Cloudflare** | Email Worker on the blog's own address; commits an emailed article to the blog repository |
 | `data-enricher` | **Cloudflare** | On-demand `POST /run` only; its schedule is the AI Today Refresh automation in `cookie-web-automations` |
 | `scheduled-send-flusher` | **Cloudflare** | Cron every 15 minutes, safety net behind the `ScheduledSendClock` alarm |
@@ -123,7 +123,7 @@ flowchart TB
 flowchart LR
     subgraph CF["Cloudflare"]
         Delivered["5 · Forward accepted<br/>+ new row stored"]
-        Recovery["15-minute recovery cron"]
+        Recovery["Retry queue, then<br/>15-minute recovery cron"]
         Enrich["6 · waitUntil enrichment<br/>fresh Hyperdrive client"]
         Apply["8 · Validate + apply<br/>labels, spam, priority"]
 
@@ -146,7 +146,7 @@ flowchart LR
 
 All parsing, orchestration, deterministic label rules, forwarding, and post-delivery policy checks run in the Cloudflare Worker. Supabase holds relational message state through Hyperdrive; attachment bytes go to the private `cookie-files` R2 bucket. Vercel is not on the inbound path. OpenAI returns structured classification results, but Cookie-Worker applies the local thresholds before writing the accepted outcome.
 
-Forwarding to the real mailbox is the primary outcome — storage, attachment upload, AI classification, and monitoring failures never intentionally block delivery. Transient forwarding errors are re-thrown so the sending server retries; permanent forwarding errors are only accepted once the message is stored safely. A 15-minute cron sweeps up to three stale pending/failed AI rows for recovery, without forwarding the message again. See [Cookie-Worker → mail-app-ingest](/components/cookie-worker#mail-app-ingest).
+Forwarding to the real mailbox is the primary outcome — storage, attachment upload, AI classification, and monitoring failures never intentionally block delivery. Transient forwarding errors are re-thrown so the sending server retries; permanent forwarding errors are only accepted once the message is stored safely. A Cloudflare Queue looks at each message's AI sorting again about 1 and 5 minutes after it arrives, and a 15-minute cron sweeps up to ten rows still pending or failed. Neither forwards the message again. See [Cookie-Worker → mail-app-ingest](/components/cookie-worker#mail-app-ingest).
 
 **Interactive version:** [inbound mail flow diagram](/Cookie-Docs/diagrams/inbound-mail.html) — both halves of the flow on one swim-lane canvas.
 
