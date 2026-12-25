@@ -183,6 +183,8 @@ Two cross-Worker pairs must agree:
 
 Every Worker that stores or reads files binds the private R2 bucket `cookie-files` as `FILES`; see [Stored files](/components/cookie-worker#stored-files). Create it once with `wrangler r2 bucket create cookie-files`; the bucket is never made public, and bytes are served only through Worker routes that check ownership.
 
+`cookie-web-tasks` also binds `cookie-files-backup` as `BACKUP_FILES` and copies every file there each hour. The bucket has a 30-day lock rule; the Cookie-Worker README has the setup commands and its RUNBOOK the restore steps. Watch the `file_backup` log: a jump in `only_in_backup` means files were lost, and `failed` or `differing` should stay at zero.
+
 Vercel holds Cookie-Web's browser build settings and the `DATABASE_URL` used by the `/api/health` check. The browser sends mail and uploads composer attachments to `cookie-web-send` directly, so Vercel needs no send, file storage or delivery settings. Render holds Cookie-Agents' API key, Gmail OAuth credentials, optional Todoist token, and managed-database configuration. GitHub Pages needs no runtime Cookie data secrets.
 
 ## Local-development safety
