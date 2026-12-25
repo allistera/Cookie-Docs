@@ -118,11 +118,13 @@ Every completed classification stores the provider, model, prompt version, proce
 
 ### 4. Recover partial failures
 
-The `message_ai` row records `pending`, `completed`, or `failed` state. Every 15 minutes, `mail-app-ingest` selects up to three of the oldest rows that have been stale for at least two minutes and still need classification, and retries it.
+The `message_ai` row records `pending`, `completed`, or `failed` state. `mail-app-ingest` queues a check for every message as it is stored. About a minute later the check classifies the message if its first run failed or was cut short, and it tries once more about 4 minutes after that. The queue, `mail-ai-retry`, carries only the message's id.
+
+Every 15 minutes, the Worker also selects up to ten of the oldest rows that have been stale for at least two minutes and still need classification, and retries them. A message is given up on after five failures, not counting OpenAI outages.
 
 Recovery never re-forwards a message and never changes the fact that it was delivered. It only repairs the optional AI layer.
 
-One failure is expected and is left to recovery on purpose. OpenAI answers `403 unsupported_country_region_territory` when the email being handled was delivered by a mail server in a region it does not serve, such as Hong Kong or mainland China, wherever the Worker itself runs. Every attempt made while handling that email is refused, so the email handler tries once, logs `ai_enrichment_deferred` and reports nothing to Sentry. The recovery pass is not triggered by any sender and classifies the message on its next run, up to about 15 minutes later. The same refusal met during recovery is reported as an error.
+One failure is expected and is left to recovery on purpose. OpenAI answers `403 unsupported_country_region_territory` when the email being handled was delivered by a mail server in a region it does not serve, such as Hong Kong or mainland China, wherever the Worker itself runs. Every attempt made while handling that email is refused, so the email handler tries once, logs `ai_enrichment_deferred` and reports nothing to Sentry. The queue and the recovery pass are not triggered by any sender, so the message is classified on a later try, usually within a few minutes. The same refusal met during recovery is reported as an error.
 
 ### 5. User controls and current limits
 

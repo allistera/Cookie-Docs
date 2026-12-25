@@ -40,7 +40,7 @@
           "recovery",
           "db"
         ],
-        "note": "Classification runs after delivery; a 15-minute cron retries stale pending rows."
+        "note": "Classification runs after delivery; a queue, then a 15-minute cron, retries unfinished rows."
       }
     ],
     "legend": {
@@ -205,9 +205,9 @@
       "lane": "ai",
       "col": 2,
       "type": "messagebus",
-      "label": "Recovery cron",
-      "sublabel": "every 15 minutes",
-      "tag": "≤ 3 stale rows",
+      "label": "Retry queue, cron",
+      "sublabel": "1, 5, then 15 minutes",
+      "tag": "≤ 10 stale rows",
       "width": 132
     },
     {
@@ -330,7 +330,7 @@
       "dot": "amber",
       "title": "Recovery",
       "items": [
-        "A 15-minute cron retries up to three stale pending/failed AI rows",
+        "A queue retries unfinished AI rows after 1 and 5 minutes, then a 15-minute cron",
         "Recovery never forwards the message again"
       ]
     }
