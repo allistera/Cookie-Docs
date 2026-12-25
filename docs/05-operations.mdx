@@ -181,9 +181,9 @@ Two cross-Worker pairs must agree:
 - `cookie-web-tasks` → `data-enricher`: service binding plus matching trigger token.
 - `scheduled-send-flusher` → `cookie-web-send`: `SEND` service binding plus matching flush bearer secret.
 
-`cookie-web-tasks` also binds the private R2 bucket `cookie-files` as `FILES` for files uploaded to Documents. Create it once with `wrangler r2 bucket create cookie-files`; the bucket is never made public, and bytes are served only through the Worker's `/files/:id/content` route.
+Every Worker that stores or reads files binds the private R2 bucket `cookie-files` as `FILES`; see [Stored files](/components/cookie-worker#stored-files). Create it once with `wrangler r2 bucket create cookie-files`; the bucket is never made public, and bytes are served only through Worker routes that check ownership.
 
-Vercel holds Cookie-Web's browser build settings and the `DATABASE_URL` used by the `/api/health` check. The browser sends mail and uploads composer attachments to `cookie-web-send` directly, so Vercel needs no send, Blob storage or delivery settings. Render holds Cookie-Agents' API key, Gmail OAuth credentials, optional Todoist token, and managed-database configuration. GitHub Pages needs no runtime Cookie data secrets.
+Vercel holds Cookie-Web's browser build settings and the `DATABASE_URL` used by the `/api/health` check. The browser sends mail and uploads composer attachments to `cookie-web-send` directly, so Vercel needs no send, file storage or delivery settings. Render holds Cookie-Agents' API key, Gmail OAuth credentials, optional Todoist token, and managed-database configuration. GitHub Pages needs no runtime Cookie data secrets.
 
 ## Local-development safety
 

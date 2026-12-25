@@ -281,7 +281,7 @@ sequenceDiagram
     participant Editor as Cookie-Web editor
     participant AI as cookie-web-ai
     participant DB as Postgres
-    participant Storage as Private Blob and R2
+    participant Storage as Private R2 bucket
     participant Model as OpenAI
     Editor->>AI: POST /document-chat (instruction, draft, history, includeFiles)
     AI->>DB: Verify document ownership and quota

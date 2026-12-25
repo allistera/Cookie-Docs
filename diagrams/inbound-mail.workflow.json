@@ -184,9 +184,9 @@
       "lane": "storage",
       "col": 2,
       "type": "cloud",
-      "label": "Vercel Blob",
+      "label": "Cloudflare R2",
       "sublabel": "attachment bytes",
-      "brand": "vercel",
+      "brand": "cloudflare",
       "tag": "best effort",
       "width": 132
     },

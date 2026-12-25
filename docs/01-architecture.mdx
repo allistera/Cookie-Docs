@@ -52,7 +52,7 @@ same Supabase database.
 | Runtime | Provider | What it serves |
 | --- | --- | --- |
 | Static SPA + health check | **Vercel** | `mail.infinitywave.online` — the Vue app and `/api/health`, which a Sentry uptime monitor polls |
-| Private Blob storage | **Vercel** | Attachment bytes written by `mail-app-ingest` |
+| Private `cookie-files` R2 bucket | **Cloudflare** | Mail attachments, composer uploads, document images and files, and task comment files |
 | `cookie-web-ai` | **Cloudflare** | `ai-api.infinitywave.online` — compose and thread summaries |
 | `cookie-web-automations` | **Cloudflare** | `automations-api.infinitywave.online` — the Automations app's API and the five-minute cron that runs scheduled automations, each an AI Task an OpenAI model carries out with Cookie's task tools, including the Todoist sync and the AI Today refresh |
 | `cookie-web-calendar` | **Cloudflare** | `calendar-api.infinitywave.online` — calendars, events, ICS sync, and natural-language event drafts |
@@ -101,8 +101,8 @@ flowchart TB
         Routing --> Worker --> Store --> Forward
     end
 
-    subgraph Vercel["Vercel"]
-        Blob["3 · Private Blob storage<br/>attachment bytes, best effort"]
+    subgraph R2["Cloudflare R2"]
+        Files["3 · Private cookie-files bucket<br/>attachment bytes, best effort"]
     end
 
     subgraph Supabase["Supabase"]
@@ -112,7 +112,7 @@ flowchart TB
     Mailbox["Destination mailbox"]
 
     Sender --> Routing
-    Worker -. attachments .-> Blob
+    Worker -. attachments .-> Files
     Store <--> DB
     Forward --> Mailbox
 ```
@@ -144,7 +144,7 @@ flowchart LR
     Apply --> DB
 ```
 
-All parsing, orchestration, deterministic label rules, forwarding, and post-delivery policy checks run in the Cloudflare Worker. Supabase holds relational message state through Hyperdrive; Vercel is involved only through private Blob storage for attachment bytes—Vercel Functions are not on the inbound path. OpenAI returns structured classification results, but Cookie-Worker applies the local thresholds before writing the accepted outcome.
+All parsing, orchestration, deterministic label rules, forwarding, and post-delivery policy checks run in the Cloudflare Worker. Supabase holds relational message state through Hyperdrive; attachment bytes go to the private `cookie-files` R2 bucket. Vercel is not on the inbound path. OpenAI returns structured classification results, but Cookie-Worker applies the local thresholds before writing the accepted outcome.
 
 Forwarding to the real mailbox is the primary outcome — storage, attachment upload, AI classification, and monitoring failures never intentionally block delivery. Transient forwarding errors are re-thrown so the sending server retries; permanent forwarding errors are only accepted once the message is stored safely. A 15-minute cron sweeps up to three stale pending/failed AI rows for recovery, without forwarding the message again. See [Cookie-Worker → mail-app-ingest](/components/cookie-worker#mail-app-ingest).
 
