@@ -52,7 +52,7 @@ same Supabase database.
 | Runtime | Provider | What it serves |
 | --- | --- | --- |
 | Static SPA + health check | **Vercel** | `mail.infinitywave.online` — the Vue app and `/api/health`, which a Sentry uptime monitor polls |
-| Private `cookie-files` R2 bucket | **Cloudflare** | Mail attachments, composer uploads, document images and files, and task comment files |
+| Private `cookie-files` R2 bucket | **Cloudflare** | Mail attachments, composer uploads, document images and files, and task comment files. Copied hourly to the locked `cookie-files-backup` bucket |
 | `cookie-web-ai` | **Cloudflare** | `ai-api.infinitywave.online` — compose and thread summaries |
 | `cookie-web-automations` | **Cloudflare** | `automations-api.infinitywave.online` — the Automations app's API and the five-minute cron that runs scheduled automations, each an AI Task an OpenAI model carries out with Cookie's task tools, including the Todoist sync and the AI Today refresh |
 | `cookie-web-calendar` | **Cloudflare** | `calendar-api.infinitywave.online` — calendars, events, ICS sync, and natural-language event drafts |

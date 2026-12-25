@@ -677,6 +677,8 @@ Mail attachments, composer uploads, document images, document files and task com
 
 The first three were in Vercel Blob until December 2026. Database rows and documents written before then still hold the old Blob URL; its pathname is the R2 object key, so the values stay as they are. New document images use the same URL shape as a label, which is never requested.
 
+The hourly `cookie-web-tasks` cron copies every file to a second private bucket, `cookie-files-backup` (binding `BACKUP_FILES`). A bucket lock refuses to delete or replace a copy for its first 30 days. A copy is removed only once Cookie deleted the file itself more than 31 days ago, so a file lost any other way can still be restored. Both buckets share one Cloudflare account, and the database is not included.
+
 ## Uploaded files (`cookie-web-tasks`)
 
 Files uploaded to Documents are handled by `cookie-web-tasks` under `/files`. Bytes go to the private R2 bucket `cookie-files` (binding `FILES`); metadata goes to `document_files`. Any MIME type is accepted up to 25 MB, with 60 uploads per user per minute.
