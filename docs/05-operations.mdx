@@ -174,7 +174,7 @@ The API keys used for runtime Responses calls and the reindex embedder may there
 
 ## Secrets and bindings
 
-Worker secrets are synchronized only to the capsules that need them. Common examples are `SENTRY_DSN`, `OPENAI_API_KEY`, `MEILISEARCH_API_KEY`, and `BLOB_READ_WRITE_TOKEN`; `EMAIL_FROM` for `cookie-web-send` is retained as a Cloudflare secret once set. Mail goes out through that Worker's `EMAIL` binding to Cloudflare Email Sending, which needs no key; the `EMAIL_FROM` domain must be onboarded there.
+Worker secrets are synchronized only to the capsules that need them. Common examples are `SENTRY_DSN`, `OPENAI_API_KEY` and `MEILISEARCH_API_KEY`; `EMAIL_FROM` for `cookie-web-send` is retained as a Cloudflare secret once set. Mail goes out through that Worker's `EMAIL` binding to Cloudflare Email Sending, which needs no key; the `EMAIL_FROM` domain must be onboarded there.
 
 Two cross-Worker pairs must agree:
 

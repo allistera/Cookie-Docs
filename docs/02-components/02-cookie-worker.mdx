@@ -312,7 +312,7 @@ Migration `0148_file_search.sql` queues existing PDFs, `.doc` and `.docx` files 
 
 The Worker leases work in small batches. It continues long PDFs across runs and parks an item after three failed attempts. It accepts up to 25 MiB per object, 100,000 characters per PDF page and one million per Word document. Password-protected or malformed files can remain searchable by name alone. Text stays in indexed PostgreSQL chunks with PDF page numbers. Access follows the current owner and mail visibility. Replacing or deleting the stored object through its source row invalidates the corresponding index.
 
-Deploy the migration before `file-indexer`, `cookie-web-search`, `cookie-web-messages` and `cookie-web-tasks`. The indexer uses `HYPERDRIVE` and `FILES`, plus `BLOB_READ_WRITE_TOKEN` until the [old Blob store](#stored-files) is retired. It has no public HTTP route.
+Deploy the migration before `file-indexer`, `cookie-web-search`, `cookie-web-messages` and `cookie-web-tasks`. The indexer uses `HYPERDRIVE` and `FILES`. It has no public HTTP route.
 
 
 ## Mail search operators
@@ -674,7 +674,7 @@ The code is `src/documents/documentVersions.js`, with the capture decision in `s
 
 Mail attachments, composer uploads, document images, document files and task comment files all live in the private R2 bucket `cookie-files`, bound as `FILES`. The bucket is never public: a signed-in browser reads bytes through a Worker route that checks ownership, such as `GET /messages/attachment-content?id=` or `GET /tasks/document-image-content?url=`.
 
-The first three were in Vercel Blob until December 2026. Database rows and documents written before then still hold the old Blob URL; its pathname is the R2 object key, so the values stay as they are. New document images use the same URL shape as a label, which is never requested. While `BLOB_READ_WRITE_TOKEN` is set, a file missing from R2 is read from Blob and logged as `stored_file_blob_fallback`, deletes cover both stores, and the hourly `cookie-web-tasks` cron copies what remains and logs `blob_copy`. It never deletes from Blob.
+The first three were in Vercel Blob until December 2026. Database rows and documents written before then still hold the old Blob URL; its pathname is the R2 object key, so the values stay as they are. New document images use the same URL shape as a label, which is never requested.
 
 ## Uploaded files (`cookie-web-tasks`)
 
@@ -1051,7 +1051,6 @@ The shared schema's append-only SQL migrations live in this repository under `mi
 | `MEILISEARCH_URL` / `MEILISEARCH_API_KEY` | search readers/writers | Hybrid indexes and write synchronization |
 | `OPENAI_API_KEY` | AI, search answer, unsubscribe, ingest, enricher, automations | Responses API; Meilisearch receives its embedder credential during reindex |
 | `SENTRY_DSN` / `SENTRY_ENVIRONMENT` | every Worker | Sanitised error reporting tagged by Worker and operation |
-| `BLOB_READ_WRITE_TOKEN` | Workers that read stored files | The [old Vercel Blob store](#stored-files), until it is retired |
 | `ENRICHER_TRIGGER_TOKEN` | tasks/enricher pair | Protect on-demand AI Today rebuilds |
 | `TODOIST_TOKEN_ENCRYPTION_KEY` | `cookie-web-tasks` | Encrypt stored Todoist API tokens; set once with `wrangler secret put`, not synced by the Deploy workflow |
 | `COOKIE_WEB_FLUSH_TOKEN` / matching send secret | flusher/send pair | Protect `/send/flush` |
