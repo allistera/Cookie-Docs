@@ -214,13 +214,11 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 | Feature                     | Example                                                                                                                                       |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Event-based triggers**    | When an email arrives from a supplier, extract the invoice.                                                                                   |
 | **Conditional logic**       | If an invoice exceeds £500, create a high-priority task.                                                                                      |
 | **Automation dry runs**     | Show what an automation would do without changing anything.                                                                                   |
 | **Approval inbox**          | Collect proposed actions for review before execution.                                                                                         |
 | **Automation chaining**     | Run a second automation when the first finishes successfully.                                                                                 |
 | **Run comparisons**         | Highlight what changed since the previous automation run.                                                                                     |
-| **Automation builder**      | Build workflows visually using triggers, conditions and actions.                                                                              |
 | **Cost dashboard**          | Show AI usage and estimated costs per automation.                                                                                             |
 | **Plain-English schedules** | Type “every weekday at 8am” and Cookie writes the cron expression.                                                                            |
 | **Automation drafting**     | Describe an automation in Chat or the Templates prompt box, and get the name, AI Task and schedule filled in.                                 |
