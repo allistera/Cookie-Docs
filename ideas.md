@@ -229,7 +229,6 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 ## 🖥️ Desktop app
 
-- **Default Mail App** — Open the composer when a `mailto:` link is clicked, in the desktop app and in the browser.
 - **Menu Bar Item** — Show unread mail and the next event in the Mac menu bar, with quick add for a task or a note.
 - **Signed App with Updates** — Sign and notarise the Mac app so it opens without the Terminal step, and let it update itself.
 
