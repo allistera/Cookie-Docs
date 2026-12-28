@@ -4,21 +4,6 @@ Cookie's biggest opportunity is to connect email, tasks, calendar, documents and
 
 ## 🍪 Features that could make Cookie stand out
 
-### 1. Spaces — Permanent project workspaces
-
-Give users the option to turn a temporary Bucket into a persistent workspace.
-
-For example, a **Japan Holiday** space could contain:
-
-- Flight confirmation emails
-- Hotel bookings
-- Calendar events
-- Packing checklist
-- Itinerary document
-- Tickets and attachments
-
-Cookie could suggest related items automatically. Users could also ask questions scoped to a single space.
-
 ### 2. Paper Trail 2.0
 
 Turn Paper Trail into a personal purchase and transaction manager.
@@ -212,13 +197,13 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 ## ⚡ Automations
 
-| Feature                     | Example                                                                                                                                       |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Approval inbox**          | Collect proposed actions for review before execution.                                                                                         |
-| **Run comparisons**         | Highlight what changed since the previous automation run.                                                                                     |
-| **Cost dashboard**          | Show AI usage and estimated costs per automation.                                                                                             |
-| **Automation drafting**     | Describe an automation in Chat or the Templates prompt box, and get the name, AI Task and schedule filled in.                                 |
-| **Failure alerts**          | Tell you when a run fails, and retry it once. A failed run waits for its next scheduled time today.                                           |
+| Feature                 | Example                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Approval inbox**      | Collect proposed actions for review before execution.                                                         |
+| **Run comparisons**     | Highlight what changed since the previous automation run.                                                     |
+| **Cost dashboard**      | Show AI usage and estimated costs per automation.                                                             |
+| **Automation drafting** | Describe an automation in Chat or the Templates prompt box, and get the name, AI Task and schedule filled in. |
+| **Failure alerts**      | Tell you when a run fails, and retry it once. A failed run waits for its next scheduled time today.           |
 
 ## 🔒 Privacy and control
 
