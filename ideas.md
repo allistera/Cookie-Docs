@@ -90,7 +90,6 @@ Cookie receives mail sent to any address at your domain, and records which addre
 | **Sender Cleanup**           | Show senders you routinely ignore and offer bulk archive, unsubscribe or notification controls.                                                            |
 | **Send-as Addresses**        | Send and reply from your other addresses, each with its own signature, and answer invitations sent to them. Cookie sends as one address today.             |
 | **Mail History Import**      | Bring in older mail from Gmail or an mbox file, so search, the assistant, Commitments and Paper Trail cover mail from before Cookie.                       |
-| **More Rule Actions**        | Let a rule star mail, set its category, snooze it, set an expiry, create a task or send a push. A rule can only add a tag or mark mail done today.         |
 | **Rule Backfill**            | Apply a rule to mail already in the mailbox, after a preview. Rules act only on new arrivals today.                                                        |
 | **Inbox Pause Everywhere**   | Keep the pause with the account so it also holds ntfy alerts and other browsers, and let it follow a schedule such as weekday evenings.                    |
 | **Capture by Email**         | Forward or send mail to a `tasks@` or `notes@` address at your domain to create a task or a document. Only mail from your own addresses would be accepted. |
