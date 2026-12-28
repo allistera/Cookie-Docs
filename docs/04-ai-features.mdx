@@ -150,6 +150,14 @@ The boundary stays in the Worker. It verifies the Auth0 token, spends the shared
 
 `POST /ask` provides single-question mailbox Q&A on the same Worker for clients that use this endpoint: it retrieves owned mail from Meilisearch itself and asks the model to answer with cited messages, as one JSON response (it does not stream, and `stream=1` is ignored). Cookie-Web does not call it.
 
+## Ask this Space
+
+Open a Space and enter a question of up to 500 characters. Cookie numbers the available saved items so you can check the answer against the originals. Each question stands alone.
+
+`POST /spaces/:id/ask` on `cookie-web-search` checks the account and Space revision, then resolves the saved references from Postgres. The model receives the question, item titles, relevant metadata and bounded excerpts. The Worker allows up to 6,000 characters of excerpt per item and 60,000 across the Space. An indexed file contributes one passage ranked against the question. Unindexed files contribute metadata only. Longer sources can contain details outside the excerpts.
+
+The assistant skips unavailable items. It does not follow links, include unsaved suggestions, expand an email into its attachments or search the rest of the account. If there are no available items, Cookie answers without calling the model. Space questions share the existing AI request limit.
+
 ## Reading-view summaries
 
 `POST /summarize` on `cookie-web-ai` accepts only an owned message ID. The Worker resolves the complete thread server-side, orders it chronologically, and sends a bounded transcript to the Responses API. The current limits are 50 messages per thread, 20,000 body characters per message, and 100,000 characters for the assembled transcript; an oversized thread is rejected rather than silently summarized from partial context.
