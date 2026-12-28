@@ -121,6 +121,8 @@ Every route requires Auth0 authentication, enforced by both the `App.vue` render
 | `/scheduled` | `ScheduledSendsView` | Pending Send Later messages |
 | `/documents/:id?` | `DocumentsView` | Folder browser (grid or list) over folders, documents, and uploaded files; the built-in **Email attachments** folder at `/documents?folder=email-attachments`; notes editor with templates, tags, tables, and export |
 | `/documents/file/:fileId` | `DocumentsView` | Inline preview of an uploaded image or PDF, with download |
+| `/people` and `/people/:address` | `PeopleView` | Contact directory and individual contact details |
+| `/timeline` | `TimelineView` | Activity by week, filtered by type, project or person |
 | `/spaces/:spaceId?` | `SpacesView` | Saved Spaces and the items, suggestions and questions for one Space |
 | `/search` | `SearchResultsView` | Unified results for mail, documents, tasks and events. Saved views search mail by keyword. |
 | `/tasks` | `TasksView` | Today/Inbox/project task lists, nested projects, detail panel, and subtasks |
@@ -517,6 +519,12 @@ Calendar shows these promises as all-day items under **Tasks**. Open one to see 
 Select **Turn into task** in Tasks, Calendar or **Email → Commitments**. Cookie creates one task in your Tasks Inbox with the quote, due date and a link to the email. The task takes the promise's place on the schedule. Use **Open task** in Commitments to find it again. You can also turn an undated promise into a task from Commitments.
 
 Completing the task closes the open promise. Reopening the task reopens a promise the task completed. Deleting the task brings a still-open promise back on its original day.
+
+## People directory
+
+Open **People** and choose **People** for individuals or **Companies** for organisations, shared inboxes and automated senders. **All** shows every contact. Search by name, email address, company or role within the selected filter. The number beside each filter shows its total before search.
+
+Cookie uses clues in the sender's name and email address, such as a company name matching its domain or a mailbox called `support`. An employer on a contact's profile alone doesn't make them a company. Ambiguous addresses stay in **People**. These filters leave saved contact details unchanged.
 
 ## Timeline
 
