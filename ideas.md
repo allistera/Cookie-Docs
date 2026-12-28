@@ -217,13 +217,8 @@ Cookie's AI features are switched on and off in different places, and two of the
 | **Approval inbox**          | Collect proposed actions for review before execution.                                                                                         |
 | **Run comparisons**         | Highlight what changed since the previous automation run.                                                                                     |
 | **Cost dashboard**          | Show AI usage and estimated costs per automation.                                                                                             |
-| **Plain-English schedules** | Type “every weekday at 8am” and Cookie writes the cron expression.                                                                            |
 | **Automation drafting**     | Describe an automation in Chat or the Templates prompt box, and get the name, AI Task and schedule filled in.                                 |
-| **Push notifications**      | Let a run send a push through ntfy. Two templates already ask for one, and no tool sends it.                                                  |
 | **Failure alerts**          | Tell you when a run fails, and retry it once. A failed run waits for its next scheduled time today.                                           |
-| **Webhook triggers**        | Run an automation when a private URL is called, from a shortcut or another service.                                                           |
-| **Custom MCP connections**  | Connect any MCP server by its address. Todoist is the only service in the directory.                                                          |
-| **Fuller MCP server**       | Add tools for commitments, task comments, task dependencies, task labels and filters, and availability, so an agent can do what the apps can. |
 
 ## 🔒 Privacy and control
 
