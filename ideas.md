@@ -214,10 +214,7 @@ Cookie's AI features are switched on and off in different places, and two of the
 
 | Feature                     | Example                                                                                                                                       |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Conditional logic**       | If an invoice exceeds £500, create a high-priority task.                                                                                      |
-| **Automation dry runs**     | Show what an automation would do without changing anything.                                                                                   |
 | **Approval inbox**          | Collect proposed actions for review before execution.                                                                                         |
-| **Automation chaining**     | Run a second automation when the first finishes successfully.                                                                                 |
 | **Run comparisons**         | Highlight what changed since the previous automation run.                                                                                     |
 | **Cost dashboard**          | Show AI usage and estimated costs per automation.                                                                                             |
 | **Plain-English schedules** | Type “every weekday at 8am” and Cookie writes the cron expression.                                                                            |
