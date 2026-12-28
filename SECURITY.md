@@ -43,6 +43,9 @@ overrides that remain:
   3.5.1 for
   [GHSA-hrxw-jjj6-2g2j](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j).
 
+- The 28 December 2026 update moves the minimatch override to 11.0.28 and the
+  tar override to 8.2.3 so those pins stay on the latest patched releases.
+
 - The 23 December 2026 update pins domutils 2.8.0 and 3.2.2 to 4.1.2 for
   Blume's EPUB and SVG tooling. The [4.1.0 fixes](https://github.com/fb55/domutils/releases/tag/v4.1.0)
   cover all six traversal and feed advisories reported by CI. [4.1.2](https://github.com/fb55/domutils/releases/tag/v4.1.2)
