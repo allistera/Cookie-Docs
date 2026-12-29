@@ -36,12 +36,12 @@ Cookie-Web already calls the Web Badging API (`navigator.setAppBadge`) with the 
 
 ## New-mail notifications
 
-The wrapper has no feed of messages; the unread count the page reports for the badge is its only signal. It compares each count with the previous one and notifies when the count rises, with these exceptions:
+Cookie-Web reports the unread count for the badge and, just ahead of it, the newest unread mail's id, subject, and preview (`window.__cookieDesktop.setLatestMail`). The wrapper compares each count with the previous one and notifies when the count rises, with these exceptions:
 
 - The first count after a page load or reload is the starting point, not new mail.
 - A rise while the window is visible and focused is ignored, so marking mail unread in the app stays quiet.
 
-Because only the count crosses over, the notification reads "New email" or "3 new emails" with the unread total, and cannot name a sender or subject. A newer notification replaces the previous one. Electron's macOS notifications require a code-signed app; if macOS rejects one, the app logs the failure and carries on.
+When a specific new email is known, the notification shows its subject and preview alongside **Done**, **Snooze**, and **Reply** action buttons (and falls back to "New email" or "3 new emails" with the unread total when no mail summary is available). **Done** and **Snooze** send the action to Cookie-Web via `window.__cookieDesktop.onNotificationAction` without stealing focus; **Reply** and clicking the notification body bring the window forward and open the email (and its reply box for **Reply**). A newer notification replaces the previous one. Electron's macOS notifications require a code-signed app; if macOS rejects one, the app logs the failure and carries on.
 
 ## Default mail app and `mailto:` links
 
