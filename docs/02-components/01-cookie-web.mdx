@@ -1,9 +1,9 @@
 ---
 title: Cookie-Web
-description: The Vue 3 browser application, its Vercel health check, and its mailbox and offline storage modules.
+description: The Vue 3 browser application, its Cloudflare Workers Static Assets host and health check, and its mailbox and offline storage modules.
 ---
 
-Cookie-Web is Cookie's browser client. Cookie-Worker owns the [shared Supabase schema](/data-model). The SPA is deployed at [mail.infinitywave.online](https://mail.infinitywave.online). Its browser-facing APIs run on the `cookie-web-*` Cloudflare Workers in Cookie-Worker; the only function left on Vercel is `/api/health`. The browser sends, schedules, cancels and sets follow-up reminders by calling the `cookie-web-send` Worker directly, posts composer attachments to that Worker's `POST /send/attachments` route and removes them with `DELETE /send/attachments/:id`, the same calls the iOS app makes.
+Cookie-Web is Cookie's browser client. Cookie-Worker owns the [shared Supabase schema](/data-model). The SPA is deployed on Cloudflare Workers Static Assets (`cookie-web` Worker) at [mail.infinitywave.online](https://mail.infinitywave.online), which also handles `/api/health`, the `/monitoring` Sentry envelope proxy, `/assets/*` (returning 404 for removed chunks), and the legacy `/api/read-receipts` redirect. Its browser-facing APIs run on the twelve `cookie-web-*` Cloudflare Workers in Cookie-Worker; `vercel.json` remains in the repository only as a rollback path. The browser sends, schedules, cancels and sets follow-up reminders by calling the `cookie-web-send` Worker directly, posts composer attachments to that Worker's `POST /send/attachments` route and removes them with `DELETE /send/attachments/:id`, the same calls the iOS app makes.
 
 ## Customise sidebar
 
@@ -26,12 +26,12 @@ The browser retries queued changes without a sync banner or a decision prompt. R
 | Area | Technology |
 | --- | --- |
 | UI | Vue 3, Pinia, Vue Router, Vite |
-| Hosting | Vercel static SPA |
-| API | Twelve Cloudflare Workers, plus the Vercel `/api/health` function |
+| Hosting | Cloudflare Workers Static Assets (`cookie-web` Worker) |
+| API | Twelve `cookie-web-*` Cloudflare Workers, plus `/api/health` on the `cookie-web` Worker |
 | Authentication | Auth0 |
-| Database | Supabase Postgres |
-| Realtime | Supabase Realtime broadcast |
-| Search | Meilisearch hybrid/federated search |
+| Database | Supabase Postgres (via Hyperdrive) |
+| Realtime | `InboxHub` Durable Object WebSockets on `cookie-web-notifications` |
+| Search | Meilisearch hybrid/federated search (via Workers VPC) + Postgres full-text search for files and events |
 | AI | OpenAI Responses API |
 | Outbound email | Cloudflare Email Sending |
 
@@ -52,9 +52,10 @@ The browser retries queued changes without a sync banner or a decision prompt. R
     - automations/
   - lib/ — shared infrastructure: Worker origins, the API client, the offline cache and outbox, Sentry, and the stale-chunk reload
   - router/ — route table and Auth0 navigation guard
-- api/
-  - health.js — Vercel health check of the API Workers, Postgres and Meilisearch
-  - _lib/ — database and health-check support
+- worker/ — Cloudflare Worker entry (`index.js`, `health.js`) serving Static Assets, `/api/health`, `/monitoring`, `/assets/*`, and `/api/read-receipts`
+- wrangler.jsonc — `cookie-web` Cloudflare Worker config (Hyperdrive, `MEILISEARCH_VPC`, and API Worker service bindings)
+- public/_headers — response headers, CSP, and 103 Early Hints
+- api/ — shared health-check helpers (`_lib/health.js`) and rollback Vercel function (`health.js`)
 - contracts/ — a copy of Cookie-Worker's API contract bundle
 - scripts/
   - localApi/ — the stand-in API that local development and the browser tests use
@@ -115,20 +116,25 @@ Every route requires Auth0 authentication, enforced by both the `App.vue` render
 
 | Path | View | Purpose |
 | --- | --- | --- |
-| `/` | `AIInboxView` | AI Today: built-in tasks due/overdue, email triage, and personalised news |
+| `/` | redirect | Redirects to `/inbox` |
+| `/ai-today` | `AIInboxView` | AI Today: built-in tasks due/overdue, email triage, Evening Edition, and personalised news |
 | `/inbox` | `TraditionalInboxView` | Classic inbox, labels, folders, search entry, and message actions |
-| `/calendar` | `CalendarView` | Calendars, events, recurrence, ICS subscriptions, natural-language event creation, dated tasks shown on their due date, and a row of Someday tasks |
+| `/commitments` | `CommitmentsView` | Promises you made and promises waiting on others, extracted from mail |
+| `/calendar` | `CalendarView` | Calendars, events, recurrence, ICS subscriptions, private feeds, Google Calendar, meeting notes, natural-language event creation, dated tasks, and Someday tasks |
+| `/drafts` | `DraftsView` | Saved server-side drafts (starred or subject to 30-day retention) |
 | `/scheduled` | `ScheduledSendsView` | Pending Send Later messages |
-| `/documents/:id?` | `DocumentsView` | Folder browser (grid or list) over folders, documents, and uploaded files; the built-in **Email attachments** folder at `/documents?folder=email-attachments`; notes editor with templates, tags, tables, and export |
+| `/subscriptions` | redirect | Redirects to `/settings/subscriptions` |
+| `/documents/:id?` | `DocumentsView` | Folder browser (grid or list) over folders, documents, and uploaded files; the built-in **Email attachments** folder at `/documents?folder=email-attachments`; notes editor with templates, tags, properties, version history, tables, and export |
 | `/documents/file/:fileId` | `DocumentsView` | Inline preview of an uploaded image or PDF, with download |
-| `/people` and `/people/:address` | `PeopleView` | Contact directory and individual contact details |
+| `/people` and `/people/:address` | `PeopleView` | Contact directory (People / Companies / All) and individual person dossier with notes, conversations, files, commitments, important dates, and keep-in-touch reminders |
 | `/timeline` | `TimelineView` | Activity by week, filtered by type, project or person |
 | `/spaces/:spaceId?` | `SpacesView` | Saved Spaces and the items, suggestions and questions for one Space |
-| `/search` | `SearchResultsView` | Unified results for mail, documents, tasks and events. Saved views search mail by keyword. |
-| `/recycle-bin` | `RecycleBinView` | Unified recycle bin across deleted emails, documents, uploaded files, tasks and events, with 30-day retention and restore. |
-| `/tasks` | `TasksView` | Today/Inbox/project task lists, nested projects, detail panel, and subtasks |
-| `/automations/:section?` | `AutomationsView` | Automations: Cookie Assistant as a full-page chat, a Connections directory of services, an MCP Server guide for MCP clients, a Templates gallery of ideas, a Dashboard with the person's automations and their recent activity, and one form that serves Create Automation and each automation's settings |
-| `/settings/:section?` | `SettingsView` | Account, labels/rules, personalisation, calendars, and integration settings |
+| `/search` | `SearchResultsView` | Unified results for mail, documents, tasks, events, and files; saved views and pinned searches |
+| `/recycle-bin` | `RecycleBinView` | Unified recycle bin across deleted emails, documents, uploaded files, tasks and events, with 30-day retention and restore |
+| `/tasks` | `TasksView` | Today/Inbox/project task lists, nested projects, board view, templates, detail panel, dependencies, and subtasks |
+| `/tasks/habits` | `HabitsView` | Recurring habit tracking, schedules, streaks, and monthly check-in calendar |
+| `/automations/:section?` | `AutomationsView` | Automations: Dashboard, visual workflow builder and settings form, Connections (built-in and custom MCP servers), MCP Server guide, Templates gallery, and full-page Cookie Assistant chat |
+| `/settings/:section?` | `SettingsView` | Account, appearance themes (Cookie and Catppuccin Latte/Frappé), labels/rules, subscriptions, RSS feeds, notifications, calendars, tasks, and integration settings |
 
 ## API ownership
 
@@ -136,20 +142,21 @@ The production SPA calls Worker custom domains declared in `src/lib/apiWorkers.j
 
 | Origin / Worker | Routes used by the web app |
 | --- | --- |
-| `emails-api` / `cookie-web-emails` | `GET /emails`, `GET /emails/state`, `GET/PUT /emails/compose-preferences`, `GET/PUT /emails/out-of-office` |
-| `messages-api` / `cookie-web-messages` | message read/state/unsubscribe, bodies, attachments, contacts, `GET /messages/subscriptions`, `GET /messages/attachments` |
-| `labels-api` / `cookie-web-labels` | label and label-rule CRUD, `POST /labels/rules/preview` |
-| `ai-api` / `cookie-web-ai` | `POST /command-plan`, `POST /compose`, `POST /compose-suggest`, `POST /reply-coverage`, `POST /summarize`, `POST /rule-draft`, `POST /rule-preview` |
-| `automations-api` / `cookie-web-automations` | `GET/POST/PATCH/DELETE /automations`, `POST /automations/run`, `GET /automation-runs` |
-| `calendar-api` / `cookie-web-calendar` | calendar/event CRUD, subscriptions, sync, AI interpretation, and `POST /calendar-availability` |
-| `search-api` / `cookie-web-search` | `GET/POST /spaces`, `GET/PUT/DELETE /spaces/:id`, `POST /spaces/:id/ask`, `GET /search` for mail or federated scopes, `GET/PUT /saved-views` and `POST /chat` for the assistant drawer |
-| `tasks-api` / `cookie-web-tasks` | AI Today, task projects/items/subtasks, documents, uploaded files (`/files`), preferences, and refresh |
-| `notifications-api` / `cookie-web-notifications` | `POST /notification-event` for mail, `GET/PUT /reminders` for reminder settings, `POST /reminder-event` for reminder claims and acknowledgements, `GET/PUT/DELETE /ntfy` and `POST /ntfy/test` for ntfy settings |
+| `emails-api` / `cookie-web-emails` | `GET /emails`, `GET /emails/state`, `GET /emails/journal`, `GET/PUT /emails/compose-preferences`, `GET/PUT /emails/out-of-office`, `GET/PUT /emails/senders`, `GET/PUT /emails/spam-retention`, `GET/PUT /emails/expiry` |
+| `drafts-api` / `cookie-web-drafts` | `GET/POST /drafts`, `GET/PATCH/DELETE /drafts/:id`, `PUT /drafts/:id/star` |
+| `messages-api` / `cookie-web-messages` | message read/state/unsubscribe, bodies, attachments, attachment library (`GET /messages/attachments`), contacts, People directory/dossier/dates/keep-in-touch (`/messages/people*`, `/messages/contact-insights`), commitments (`/messages/commitments`), private notes (`/messages/notes`), Read Later (`/messages/read-later`), RSS/Atom feeds (`/messages/feeds`, `/messages/feed-items`), Smart Snooze tasks (`/messages/snooze-tasks`), calendar invitations (`/messages/calendar-invite`), and `GET /messages/subscriptions` |
+| `labels-api` / `cookie-web-labels` | label and multi-action label-rule CRUD, `POST /labels/rules/preview` |
+| `ai-api` / `cookie-web-ai` | `POST /command-plan`, `POST /compose`, `POST /compose-suggest`, `POST /reply-coverage`, `POST /summarize`, `POST /document`, `POST /document-chat`, `POST /meeting-follow-through`, `POST /rule-draft`, `POST /rule-preview` |
+| `automations-api` / `cookie-web-automations` | `GET/POST/PATCH/DELETE /automations`, `POST /automations/run`, `POST /automations/dry-run`, `GET /automation-runs`, `/mcp-connections` (built-in, custom HTTPS servers, and OAuth start/finish) |
+| `calendar-api` / `cookie-web-calendar` | calendar/event CRUD, subscriptions, sync, private calendar feeds (`/calendar-feeds`), Google Calendar (`/google-calendar`), AI interpretation, and `POST /calendar-availability` |
+| `search-api` / `cookie-web-search` | `GET/POST /spaces`, `GET/PUT/DELETE /spaces/:id`, `POST /spaces/:id/ask`, `GET /timeline`, `GET /search` for mail or federated scopes, `GET/PUT /saved-views`, and `POST /chat` for the assistant drawer |
+| `tasks-api` / `cookie-web-tasks` | AI Today, task projects/items/subtasks/labels/filters/comments/dependencies/templates/habits, Todoist sync, documents/versions/links/related, uploaded files (`/files` with `?thumbnail=1`), unified `/recycle-bin`, preferences, and refresh |
+| `notifications-api` / `cookie-web-notifications` | `POST /ws-ticket` and `GET /ws` (`InboxHub` WebSocket pings), `POST /notification-event`, `POST /push` and `POST /push-event` (automation pushes), `GET/PUT /reminders`, `POST /reminder-event`, `GET/PUT/DELETE /ntfy`, and `POST /ntfy/test` |
 | `receipts-api` / `cookie-web-receipts` | authenticated status reads and the unauthenticated tracking pixel |
-| `send-api` / `cookie-web-send` | `POST /send`, `/send/scheduled` and `/send/follow-up` for send, schedule, cancel and follow-up reminders; attachments; Settings calls `POST /send/confirmation` for agent send confirmations; scheduled flusher calls `/send/flush` over a service binding |
+| `send-api` / `cookie-web-send` | `POST /send`, `/send/scheduled`, `/send/follow-up`, `/send/invitation-reply`, attachments; Automations → MCP Server calls `POST /send/confirmation` for agent send confirmations; scheduled flusher calls `/send/flush` over a service binding |
 
 :::note
-The Cloudflare routes use clean paths instead of the former Vercel `?resource=` multiplexing. The former Vercel `/api/send` proxy has been removed; `/api/health` is the one Vercel function left.
+All twelve API Workers use clean paths on custom `*-api.infinitywave.online` domains. Cookie-Web itself runs on Cloudflare Workers Static Assets (`cookie-web`), which also serves `/api/health`.
 :::
 
 ## Rule actions
@@ -359,6 +366,10 @@ appears while the oldest loaded row is itself from today. Newsletters is an
 ordinary label, applied by hand, by a rule or by AI auto-tagging, and still has
 its own entry in the sidebar's Labels section listing every day's mail as rows.
 
+### Follow sites (RSS / Atom)
+
+Sites without a newsletter can be followed under **Settings → RSS feeds** (`FeedSettings.vue`), which stores each HTTPS feed URL via `/messages/feeds`. `cookie-web-messages` refreshes due feeds every 30 minutes and keeps posts in `rss_feed_items` separate from mail, so they never enter Inbox, Search, Spam, or AI sorting. In The Feed, followed site posts appear beside the day's newsletters with a source filter to view all items, newsletters only, or followed sites only.
+
 ### Read Later
 
 Choose **Save newsletter** under an issue’s subject to keep the whole issue.
@@ -421,7 +432,7 @@ under New senders. Senders are told apart by address, so a company that
 writes from two addresses has two rows. The list holds the 1,000 senders with
 the most recent mail.
 
-Subscriptions is its own view at `/subscriptions`, fed by
+Subscriptions lives under **Settings → Subscriptions** (`/settings/subscriptions`; `/subscriptions` redirects there), fed by
 `GET /messages/subscriptions` on `cookie-web-messages`.
 [Cookie-Worker](/components/cookie-worker#subscriptions) documents the API
 side, and [Operations](/operations#subscriptions) the order to deploy in.
@@ -529,9 +540,15 @@ Completing the task closes the open promise. Reopening the task reopens a promis
 
 ## People directory
 
-Open **People** and choose **People** for individuals or **Companies** for organisations, shared inboxes and automated senders. **All** shows every contact. Search by name, email address, company or role within the selected filter. The number beside each filter shows its total before search.
+Open **People** and choose **People** for individuals or **Companies** for organisations, shared inboxes and automated senders. **All** shows every contact. Search by name, email address, company or role within the selected filter. The number beside each filter shows its total before search. Selecting a contact opens their dossier at `/people/:address`, with editable profile fields (company, role, LinkedIn, notes), conversations, exchanged files, open commitments, important dates (birthdays, anniversaries, and custom dates via `PersonDatesSection.vue`), and optional keep-in-touch reminder cadences (`PersonKeepInTouchCard.vue`).
 
 Cookie uses clues in the sender's name and email address, such as a company name matching its domain or a mailbox called `support`. An employer on a contact's profile alone doesn't make them a company. Ambiguous addresses stay in **People**. These filters leave saved contact details unchanged.
+
+## Header notifications and themes
+
+- **Notification bell.** The header notification bell alerts on unread emails and pending new senders awaiting review in **New senders**.
+- **Colour themes.** **Settings → Appearance** offers Light, Dark, and System modes alongside a colour theme selector for **Cookie** and **Catppuccin** (Latte in light mode, Frappé in dark mode), stored in `localStorage` (`cookie-theme`, `cookie-color-theme`).
+- **Meeting notes from Calendar.** Opening a calendar event lets you create or jump to linked meeting notes (`src/features/documents/meetingNotes.js`), adding a two-way link between the event and the new document.
 
 ## Timeline
 
@@ -606,18 +623,19 @@ An automation's settings open from its **Settings** link on Dashboard, at `/auto
 
 ### Create Automation and Automation settings
 
-**Create Automation** and an automation's settings are the same form, asking for four things:
+**Create Automation** and an automation's settings are the same form (`AutomationsForm.vue`), offering both a plain-English **AI Task** editor and a visual **Workflow Builder** (`AutomationBuilder.vue`) for triggers, conditions (including amount thresholds, task priority, and if/otherwise branches), and actions:
 
 - **Name**, up to 120 characters.
-- **AI Task**, up to 2,000 characters: what the automation should do, in the person's own words.
-- **Schedule (cron)**, five fields: minute, hour, day of month, month and day of week. The minute is a single number, so an automation runs at most once an hour. A new automation starts at `0 9 * * *`. A line underneath reads the schedule back, for example **Every hour from 07:00 to 20:00, every day, Europe/London time.**, or quotes the expression when it is not a shape it can put into words. A schedule without five fields, or with a minute that is not one number from 0 to 59, is named as a problem there before anything is sent; anything else wrong with it comes back from the Worker.
-- **MCP Connections** has a **Cookie** checkbox, selected by default. Clear it to turn off Cookie MCP for this automation. **Cookie tools** opens the connection details. Third-party services on [Connections](#connections) have their own checkboxes. Ticking one gives the automation the service's tools, including ones that change or delete data. A disconnected service shows a **Connect** link. If it was previously selected, it can still be unticked. The form reads which services are connected from `GET /mcp-connections`.
+- **Trigger**:
+  - **Schedule** — chosen with human-readable controls (`humanSchedule.js`, compiled to a 5-field cron expression in the schedule's IANA time zone behind the scenes, with minute as a single number so an automation runs at most once an hour).
+  - **When an email arrives (`email_received`)** — fires on matching new mail (optionally filtered by sender, subject, or label), never retroactively on mail received before the automation was created or enabled.
+  - **After another automation succeeds (chaining)** — runs automatically when a selected parent automation completes, receiving the parent's summary and output.
+- **AI Task**, up to 2,000 characters: what the automation should do, in the person's own words (or assembled from the visual workflow builder).
+- **MCP Connections** has a **Cookie** checkbox, selected by default. Clear it to turn off Cookie MCP for this automation. **Cookie tools** opens the connection details. Built-in third-party services (Todoist) and any **custom HTTPS MCP servers** added on [Connections](#connections) have their own checkboxes. Ticking one gives the automation the service's tools, including ones that change or delete data. A disconnected service shows a **Connect** link. If it was previously selected, it can still be unticked. The form reads which services are connected from `GET /mcp-connections`.
 
-On Create Automation, **Create automation** saves it, switched on, and opens Dashboard. The button stays off until the automation has a name and an AI Task and the schedule passes those two checks. A new schedule keeps time in the time zone the browser is in. Opened from a Templates card, the form starts filled in from that template and says so.
+Both the form and Dashboard offer **Dry run** (`AutomationDryRunPreview.vue`, calling `POST /automations/dry-run`), which runs the automation's model with write tools intercepted so you can preview every planned action without changing Cookie data. On **Automation settings**, recent runs for that automation appear directly underneath with their inputs, model, output, and ordered tool log (`GET /automation-runs?automationId=<id>`).
 
-The settings page is headed **Automation settings**. It shows the next run in the schedule's own time zone, or **Switched off. Switch it on from the Dashboard.**. **Save** sends only the fields that changed, stays off until something has, and opens Dashboard. A saved schedule keeps the time zone it was saved with. An id that is not one of the person's automations shows **Automation not found**.
-
-The form is `AutomationsForm.vue`, loaded by `AutomationsView.vue` for both pages. The starting points a template can fill in and the schedule helpers are in `src/features/automations/automationJobs.js`; the requests go through `src/stores/automations.js`.
+On Create Automation, **Create automation** saves it, switched on, and opens Dashboard. Opened from a Templates card, the form starts filled in from that template (`AUTOMATION_JOBS` in `src/features/automations/automationJobs.js`). On **Automation settings**, **Save** sends only changed fields and preserves the schedule's saved time zone. An id that is not one of the person's automations shows **Automation not found**.
 
 ### Dashboard
 
@@ -640,13 +658,13 @@ With no automations the section reads **You have no automations yet.** and links
 
 **Recent activity** lists the latest 30 runs, newest first: the automation's name, the model's one or two sentence summary of what the run did and when it started. The dot beside a run is green for one that succeeded, red for one that failed and grey while it is running, when the line reads **Running...**. A failed run is also marked **Failed.** in red. Before anything has run it reads **No automation runs yet.**, over a faded placeholder of the list. The page is `AutomationsDashboard.vue`, loaded by `AutomationsView.vue`; it reads both lists from `cookie-web-automations` each time it is opened.
 
-Select a run to expand **Output** and **Logs**. Output shows the requested written result, such as a report or draft, or the run summary. Logs list tools in the order they were called and show whether each succeeded or failed. Older runs show the saved summary. If a run is still in progress, use **Refresh** to check whether its details are ready.
+Select a run to expand **Output** and **Logs**, along with the run's trigger inputs and the model used. Output shows the requested written result, such as a report or draft, or the run summary. Logs list tools in the order they were called and show whether each succeeded or failed. Older runs show the saved summary. If a run is still in progress, use **Refresh** to check whether its details are ready.
 
 ### Connections
 
-**Connections** is a searchable directory. **Built in** contains **Cookie**. **Productivity** contains **Todoist**. Each card opens that connection's details.
+**Connections** is a searchable directory. **Built in** contains **Cookie**, **Productivity** contains **Todoist**, and users can also add and manage **custom remote MCP servers by HTTPS URL** (`POST /mcp-connections/custom`, `DELETE /mcp-connections/custom`). Each card opens that connection's details.
 
-The list is hard-coded in `src/features/automations/automationConnections.js`. The page is `AutomationsConnections.vue`, loaded by `AutomationsView.vue`; it calls no API and does not show whether a service is connected. It shares its layout, search box and cards with Templates through `AutomationsGallery.vue`.
+The built-in directory lives in `src/features/automations/automationConnections.js`, merged with the user's custom servers from `GET /mcp-connections`. The page is `AutomationsConnections.vue`, loaded by `AutomationsView.vue`; it shares its layout, search box and cards with Templates through `AutomationsGallery.vue`.
 
 #### Connection details
 
@@ -680,7 +698,7 @@ Settings used to have an **MCP clients** section with the same instructions and 
 
 Search narrows every group as you type: an idea stays when its title or description holds every word typed, a group left with none is dropped, and the page says so when nothing matches.
 
-The ideas are hard-coded in `src/features/automations/automationTemplates.js`. A card, the questions button and the prompt box (once something is typed) all lead to **Create Automation**, where any idea can be written as an AI Task. The **Reschedule Overdue Tasks to Today** card opens the form filled in with its name, the AI Task **Move every overdue task to today.** and the schedule `0 0 * * *`; the other cards open it empty. The page is `AutomationsTemplates.vue`, loaded by `AutomationsView.vue`; it calls no API. The layout, search box and cards are `AutomationsGallery.vue`, which Connections also uses.
+The ideas are hard-coded in `src/features/automations/automationTemplates.js`, with starting points in `AUTOMATION_JOBS` (`src/features/automations/automationJobs.js`). A card opens **Create Automation** pre-filled with that template's starting name, AI Task, and schedule; the questions button and prompt box also lead to **Create Automation**. The page is `AutomationsTemplates.vue`, loaded by `AutomationsView.vue`; it calls no API. The layout, search box and cards are `AutomationsGallery.vue`, which Connections also uses.
 
 ### Chat
 
@@ -987,7 +1005,7 @@ The lists show current information. Moving a task or deleting a message changes 
 
 In a document, type `/` on a blank line and choose **Live task list**. Pick a project, **Inbox** or a saved filter. You can put several lists in one document and change each source independently.
 
-- Select a task name to open its details. **Open in Tasks** takes you to the whole project or filter.
+- Select a task name to open its details, or create and edit tasks inline inside the list. **Open in Tasks** takes you to the whole project or filter.
 - Tick a circle to complete the task. It leaves the open list and the confirmation offers **Undo**. A repeating task advances to its next occurrence and stays visible if it still matches.
 - Use **Refresh task list** to check for changes right away. Lists also update after task changes in Cookie, when you return to the tab and every five minutes while the tab is visible.
 - The document saves the list source and its name. Completing a task leaves document history alone. A restored document shows the current tasks. Markdown and PDF exports show the saved list name.
@@ -1000,7 +1018,7 @@ The original line keeps its formatting and gains an **Open task** link. Its circ
 
 ## Tasks and unified search
 
-Cookie's Tasks app stores user-authored work separately from the overnight enricher's email-derived `tasks` rows. It supports a static Inbox, Today (including overdue work), nested projects, editable task details, completion, reassignment, due dates, Todoist-style priorities (P1 most urgent through P4 default, shown as coloured flags in the panel and coloured completion circles in the list), and subtasks through the task panel.
+Cookie's Tasks app stores user-authored work separately from the overnight enricher's email-derived `tasks` rows. It supports a static Inbox, Today (including overdue work), nested projects, editable task details, a consolidated **Create Task** prompt (with **Generate Sub-Tasks** and a **Manual** link), completion, reassignment, due dates, Todoist-style priorities (P1 most urgent through P4 default, shown as coloured flags in the panel and coloured completion circles in the list), and subtasks through the task panel.
 
 The task panel opens over the list at `/tasks?task=<id>`. Its header holds the task's project as a chip; click it for a list with a search box (**Type a project name**), the Inbox, then **My Projects** with every project indented under its parent, the current one ticked. Typing narrows the list, the arrow keys and Enter choose, Escape closes it, and choosing a row moves the task. Beside it are up and down arrows that step through the tasks beside it in the list, **Copy link to task**, an expand toggle that fills the window, a **More actions** menu (**Duplicate**, **Move to…**, **Copy link to task**, **Copy as text**, **View activity**, **Open in new window** and **Delete task**, which asks first) and close. Click the title to rename it. The description is plain text read as a small markdown: `#` headings, paragraphs, `-` and `1.` lists, `>` quotes, fenced code, and `**bold**`, `*italic*`, `~~strikethrough~~`, `` `code` `` and `[links](https://…)` inline. Read-only it is rendered; click it or press **Format** to edit it in a box with a toolbar (H1, bold, italic, strikethrough, link, code, bulleted and numbered lists, quote) that writes those marks around the selection, and press **Done** or leave the field to save (Escape discards). Under it, **Sub-tasks** shows a done count and progress bar, a **Sort** choice (manual, name, due date or priority, for the panel only), **Hide completed**, and an arrow on each row that opens that sub-task in the panel; **Add sub-task** adds one. **Comments** and **Activity** are tabs at the foot of the panel; Activity is a plain list of the changes made to this task (created, renamed, moved, due date set, completed, and so on) with when each happened, newest first, and **Show more** for older ones; changing its place in a list is not recorded. Account-wide history and completion goals stay under **History** on the task list. The right-hand rail groups **Organise** (labels), **Priority** (the four levels in a row, the current one pressed) and **Schedule**, one chip that reads the date (Today, Tomorrow, Sat 24 Oct, Someday, or No date) and the time. Click it for a scheduler like Todoist's: a box to type a date (**tomorrow**, **24 Oct**, **2026-10-24**, **someday**, or blank for none, then Enter), **Tomorrow**, **Next week** (Monday), **Next weekend** (Saturday), **Someday** and **No date** shortcuts, a scrolling calendar from this month a year on with arrows and a return-to-this-month button, and **Time** (with its time zone, once there is a date) and **Repeat** (the repeat rule and **Save repeat**) at the foot. Choosing a date closes it; Escape closes it without leaving the panel. **Someday** puts a task off with no day in mind: it takes no time or repeat (choosing it drops both), is never due or overdue, sits on no day of the calendar, and sorts after every dated task. It is stored as the due date `9999-12-31`, the last date the tasks API accepts, so other clients of the API (the MCP server included) see that date; a filter's "any date" rule matches it and "no date" does not. Someday is where a new task starts: one added from **Add task** under a list, from the **Add Task** form when its text names no day, or by **AI Task** is put off to Someday rather than left with no date. The add-task form's full view has a **Someday** tick box beside the due date, ticked to begin with; enter a due date to give the task that day instead, or untick the box to add it with no date. Sub-tasks, whether added in the panel or generated by AI Task, get no date of their own, **Duplicate** copies the date of the task it copies, and tasks that arrive from Todoist or through the API keep whatever date they were sent with. The rail ends with when the task was added and by whom. A task with a due date also appears on Cookie Calendar on that day (an all-day item, or a thirty-minute slot at its due time), under a "Tasks" toggle in the calendar sidebar; clicking it opens the task panel over the calendar, without leaving it or changing the address, and what the panel saves (a new date, a rename, completion, a delete) is read back onto the calendar straight away. A completed task stays on its day rather than leaving the calendar: its box is ticked and its title struck through and faded. In the day view the box on a task's chip is a checkbox of its own: click it to complete the task where it sits, or again to reopen it, without opening the panel; only the rest of the chip opens the panel. If the save fails the tick is undone. The calendar reads them from the tasks worker's `GET /task-items?view=calendar&from=&to=&completed=1` window (at most 100 days). Tasks put off to Someday line a **Someday** row along the foot of the calendar in every view, under the same Tasks toggle and read through the same endpoint with `from` and `to` both `9999-12-31`. The row is shown only while there is a Someday task to put in it, and tasks are not added from it: a new task lands there on its own, and an existing one is put off to Someday from the task list or its panel. Tick a task's circle to complete it (it stays in the row, ticked, until the calendar is next opened, so the tick can be taken back), or click its title to open it in the task panel over the calendar. Drag a task's title onto the day lane or a week column to give it that day and time: a dashed slot follows the pointer in quarter hours, as long as the task's estimate (thirty minutes without one), and dropping it saves the due date, time and the browser's time zone, moves the task onto the day and takes it out of the row; if the save fails it returns to its place. The month view takes no drops, having no times. The day view lays the whole day out left to right as one strip, midnight to midnight, wider than the window: it opens on 8 AM to 7 PM, and a sideways swipe (on a touch screen or trackpad), a sideways or Shift wheel, or the scrollbar under it carries it through the earlier and later hours. Moving to another day keeps the hours in view; switching to the week or month view and back returns to 8 AM, and **Show** on a scheduling conflict outside those hours scrolls to it. The current-time line is drawn at any hour of today. The week view still shows 8 AM to 7 PM. In the day view, a break of an hour or more between two events is named in light text at the foot of the lane (**2hrs**, **1hr 30m**); timed tasks count as events here, and the time before the first event or after the last is not labelled. An event or timed task in the day lane can be dragged along it to another time that day: its chip dims, a slot in its colour follows the pointer in quarter hours and names the new time, and letting go saves the new start (for a task, its due time) without changing its length; if the save fails it goes back. The slot stays inside the day, and a press that does not travel still opens the event. A repeating Cookie event does not drag, since that would move every occurrence (change it in its dialog), and nor do events on a subscribed or read-only calendar or the next-day remainder of an event or task running past midnight. A timed event that runs past midnight is drawn on every day it covers, in Calendar's day, week and month views, the calendar sidebar and the daily-note calendar panel: the pieces after its first day start at 00:00 and open the whole event, and only the first day's piece can be dragged. Saving such an event from its dialog without changing its start or end time keeps its length, since the end field cannot show a time on a later day.
 
@@ -1075,11 +1093,11 @@ The Documents dashboard is a folder browser: it shows one folder at a time, subf
 | Metadata | `document_files` in Supabase (name, MIME type, size, folder, owner), migration `0076` |
 | Access | Downloads and previews go through authenticated `/files` routes. Document AI checks ownership before reading linked uploads. |
 
-File contents are outside the search index and files cannot be tagged. [Document AI](/ai-features#files-in-document-ai) can read supported uploads linked from the current page. Deleting a folder moves its files (like its documents) to the root instead of destroying them; deleting a file removes the metadata row first and then the R2 object.
+PDF and Word uploads are queued for background full-text indexing by `file-indexer` (including English OCR for scanned PDFs) so their text appears under **Search → Files**; files cannot be tagged. [Document AI](/ai-features#files-in-document-ai) can read supported uploads linked from the current page. Deleting a folder moves its files (like its documents) to the root instead of destroying them; deleting a file snapshots it into the 30-day [unified recycle bin](/components/cookie-worker#unified-recycle-bin) while keeping its R2 bytes until permanently removed or expired.
 
 ### Opening and downloading
 
-Image files show a thumbnail of their bytes in place of the icon, in both the grid and the list, fetched through the same authenticated route once the card scrolls into view and cached per file for the session. Images and PDFs, the sniffed types only, open in an inline preview at `/documents/file/<id>`, with a download button. Every other type downloads with its original name. The Worker serves both with `X-Content-Type-Options: nosniff`, so a file uploaded with a misleading declared type is never rendered as something it is not.
+Image files show a server-side 320×320 WebP thumbnail (`GET /files/:id/content?thumbnail=1`, rendered by `cookie-web-tasks` via Cloudflare Images) in place of the icon, in both the grid and the list, fetched through the same authenticated route once the card scrolls into view and cached per file for the session. Images and PDFs, the sniffed types only, open in an inline preview at `/documents/file/<id>`, with a download button. Every other type downloads with its original name. The Worker serves both with `X-Content-Type-Options: nosniff`, so a file uploaded with a misleading declared type is never rendered as something it is not.
 
 ### Email attachments
 
@@ -1190,16 +1208,18 @@ The browser tests never reach a real Worker: every Worker origin is routed to th
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Supabase Postgres connection for the health check and local tooling |
-| `VITE_AUTH0_DOMAIN` / `VITE_AUTH0_CLIENT_ID` / `VITE_AUTH0_AUDIENCE` | Browser Auth0 configuration |
-| `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` | Content-free Realtime inbox pings |
+| `VITE_AUTH0_DOMAIN` / `VITE_AUTH0_CLIENT_ID` / `VITE_AUTH0_AUDIENCE` | Browser Auth0 configuration (set in Cloudflare Workers Builds) |
+| `SENTRY_DSN` / `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_ENVIRONMENT` / `SENTRY_AUTH_TOKEN` | Browser Sentry reporting and source-map upload during Cloudflare Workers Builds |
+| `DATABASE_URL` | Used only by local tooling and the legacy Vercel rollback function; production `/api/health` on `cookie-web` uses Hyperdrive instead |
 
-The browser calls the send Worker origin directly with the user's bearer token, refuses redirects, and gives up after 25 seconds: a send with no answer in that time, or one lost to a network failure, is reported as `DELIVERY_PENDING` and its request ID is kept, because the email may have gone. Vercel preview deployments and local development against the production send Worker are refused by its CORS allowlist, as they are by every other Worker. Delivery credentials, quotas, reminder validation, tracking pixels, and sent-copy persistence are owned by Cookie-Worker. A confirmed send releases its request ID so identical new mail can be sent intentionally. A failure follows the [send error contract](/components/cookie-worker#send-error-contract), which `src/features/mail/mailSending.js` applies: a failure where the email cannot have gone, such as a provider rejection (`422` `DELIVERY_REJECTED`), a validation error or a quota refusal, releases the ID, and the composer says "The email was not sent. Check it, then send it again." so the draft can be edited first. `DELIVERY_PENDING`, `DELIVERY_NOT_SENT` and `5xx` failures keep the ID and the retry resumes the same delivery; `DELIVERY_UNCERTAIN` and `DELIVERY_CONFLICT` keep it and are shown without a retry.
+Live inbox updates arrive over `InboxHub` Durable Object WebSockets (`wss://notifications-api.infinitywave.online/ws`, authenticated with a short-lived ticket from `POST /ws-ticket`), so the browser no longer connects to Supabase Realtime.
 
-`/api/health` checks the `/health` route of the API Workers it lists (every `cookie-web-*` Worker except `cookie-web-automations`, and `cookie-mcp`), Postgres and Meilisearch. One run's result answers every request to that function instance for the next 30 seconds.
+The browser calls the send Worker origin directly with the user's bearer token, refuses redirects, and gives up after 25 seconds: a send with no answer in that time, or one lost to a network failure, is reported as `DELIVERY_PENDING` and its request ID is kept, because the email may have gone. Local development and non-production previews against the production send Worker are refused by its CORS allowlist, as they are by every other Worker. Delivery credentials, quotas, reminder validation, tracking pixels, and sent-copy persistence are owned by Cookie-Worker. A confirmed send releases its request ID so identical new mail can be sent intentionally. A failure follows the [send error contract](/components/cookie-worker#send-error-contract), which `src/features/mail/mailSending.js` applies: a failure where the email cannot have gone, such as a provider rejection (`422` `DELIVERY_REJECTED`), a validation error or a quota refusal, releases the ID, and the composer says "The email was not sent. Check it, then send it again." so the draft can be edited first. `DELIVERY_PENDING`, `DELIVERY_NOT_SENT` and `5xx` failures keep the ID and the retry resumes the same delivery; `DELIVERY_UNCERTAIN` and `DELIVERY_CONFLICT` keep it and are shown without a retry.
+
+`/api/health` runs on the `cookie-web` Worker and probes the `/health` route of the eleven checked `cookie-web-*` Workers (every one except `cookie-web-automations`) and `cookie-mcp` over service bindings, Postgres over `HYPERDRIVE`, and Meilisearch privately over `MEILISEARCH_VPC`. One run's result answers every request to that isolate for the next 30 seconds.
 
 The Worker API origins are public constants in `src/lib/apiWorkers.js`, not environment secrets.
 
-Pull requests and pushes to `main` run a dependency audit, format, lint, knip, the unit tests with coverage and a production build, with the end-to-end tests in Chromium and Firefox beside them. Vercel deploys the SPA automatically. The schema's migrations live in Cookie-Worker and are applied from there; see the [data model](/data-model).
+Pull requests and pushes to `main` run a dependency audit, format, lint, knip, the unit tests with coverage, a production build, and Playwright end-to-end tests in Chromium. After `Checks` and `E2E` pass on `main`, the `deploy` job asks Cloudflare Workers Builds to build and publish `cookie-web`. The schema's migrations live in Cookie-Worker and are applied from there; see the [data model](/data-model).
 
-A tab left open across a deploy still runs the old bundle, whose lazily loaded chunks no longer exist on Vercel. For a view, the app reloads once to pick up the new bundle (`src/lib/staleChunkReload.js`). Code that a write needs, such as sending mail or uploading an attachment, is loaded through `loadCriticalChunk` in the same file. When such a chunk is missing, the page is not reloaded under the person: they are told **Cookie was updated** and offered a **Reload** that keeps the message they were writing.
+A tab left open across a deploy still runs the old bundle, whose lazily loaded chunks no longer exist (`worker/index.js` answers missing `/assets/*` files with `404` instead of `index.html`). For a view, the app reloads once to pick up the new bundle (`src/lib/staleChunkReload.js`). Code that a write needs, such as sending mail or uploading an attachment, is loaded through `loadCriticalChunk` in the same file. When such a chunk is missing, the page is not reloaded under the person: they are told **Cookie was updated** and offered a **Reload** that keeps the message they were writing.

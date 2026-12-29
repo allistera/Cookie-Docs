@@ -5,10 +5,10 @@ description: What Cookie is, the repositories that make it up, and where to go n
 
 Cookie is a private, AI-assisted productivity suite. Five repositories make up the mail application, while a sixth hosts a separate data-collection API:
 
-- **[Cookie-Web](/components/cookie-web)** — the Vue 3 browser app, served from Vercel with one function left, the `/api/health` check. The production app runs at [mail.infinitywave.online](https://mail.infinitywave.online).
-- **[Cookie-Worker](/components/cookie-worker)** — the Cloudflare Workers: the browser-facing `cookie-web-*` APIs, the cookie-mcp server, and the Workers that run from inbound email or a schedule (mail ingestion, blog publishing by email, AI enrichment, and the scheduled-send safety net). It also owns the shared mail-app schema and its migrations.
+- **[Cookie-Web](/components/cookie-web)** — the Vue 3 browser app, served from Cloudflare Workers Static Assets (`cookie-web` Worker), which also handles `/api/health`, the `/monitoring` Sentry proxy, `/assets/*`, and the legacy `/api/read-receipts` redirect. The production app runs at [mail.infinitywave.online](https://mail.infinitywave.online).
+- **[Cookie-Worker](/components/cookie-worker)** — the 18 Cloudflare Workers in `workers/manifest.json`: the twelve browser-facing `cookie-web-*` APIs, the `cookie-mcp` server, the `file-indexer` Worker, and the Workers that run from inbound email or a schedule (mail ingestion, blog publishing by email, AI enrichment, and the scheduled-send safety net). It also owns the shared mail-app schema and its migrations.
 - **[Cookie-iOS](/components/cookie-ios)** — a native SwiftUI client ("Cards & Stacks" design) that calls the shared Cloudflare Worker APIs directly.
-- **[Cookie-Desktop](/components/cookie-desktop)** — an Electron wrapper that runs the web app as a Mac app, staying in the Dock with a live unread badge after its window is closed.
+- **[Cookie-Desktop](/components/cookie-desktop)** — an Electron wrapper that runs the web app as a Mac app, staying in the Dock with a live unread badge after its window is closed, plus a macOS menu bar item with quick add, default mail app (`mailto:`) support, `Cmd+1`–`Cmd+5` view shortcuts, and a built-in GitHub Releases self-updater.
 - **[Cookie-Docs](/components/cookie-docs)** — this Blume/MDX site, deployed to GitHub Pages; it documents the system but owns no runtime or user data.
 - **[Cookie-Agents](/components/cookie-agents)** — a separate Render-hosted FastAPI service that collects Gmail and live Todoist data into its own PostgreSQL database. It is not on the Cookie mail application's request path and does not share its Supabase schema.
 
@@ -25,11 +25,12 @@ To see the web app itself, browse the [screenshots](/screenshots) of each main f
 | | |
 | --- | --- |
 | Product | Private, single-user AI email client |
-| Frontend | Vue 3 (web), SwiftUI (iOS), Electron wrapper around the web app (macOS) |
-| Mail application API | Cloudflare Workers (Auth0-protected) |
-| Background processing | Cloudflare Workers |
-| Database | Supabase Postgres, shared by Web and Worker |
-| Search | Self-hosted Meilisearch hybrid/federated search (`messages`, `documents`, and `tasks` indexes) |
+| Frontend | Vue 3 (web, Cloudflare Workers Static Assets), SwiftUI (iOS), Electron wrapper around the web app (macOS) |
+| Mail application API | Twelve `cookie-web-*` Cloudflare Workers + `cookie-mcp` (Auth0-protected) |
+| Background processing | Cloudflare Workers, Queues (`mail-ai-retry`, `file-index-events`), Durable Objects (`InboxHub`, `ScheduledSendClock`), and Workflows (`AutomationRunWorkflow`) |
+| Realtime | `InboxHub` Durable Object WebSockets (`wss://notifications-api.infinitywave.online/ws`) |
+| Database | Supabase Postgres (via Cloudflare Hyperdrive), shared by Web and Worker |
+| Search | Self-hosted Meilisearch hybrid/federated search (`messages`, `documents`, and `tasks` indexes, reached over Cloudflare Workers VPC) + Postgres full-text search for files and events |
 | AI | OpenAI Responses API |
 | Outbound email | Cloudflare Email Sending |
 | Authentication | Auth0 |

@@ -7,25 +7,31 @@ Cookie-Desktop is a thin Electron window around the production web app at [mail.
 
 ## Why it exists
 
-A web app installed from Chrome or Safari on macOS cannot keep its Dock badge current once its window is closed. Chrome quits the app with its last window, and Safari unloads the page. Cookie-Desktop adds the three behaviours that need a native shell:
+A web app installed from Chrome or Safari on macOS cannot keep its Dock badge current once its window is closed. Chrome quits the app with its last window, and Safari unloads the page. Cookie-Desktop adds the native behaviours that need a macOS shell:
 
+- **Switch views with the keyboard.** Press `Cmd+1` for Mail (Inbox), `Cmd+2` for Tasks, `Cmd+3` for Calendar, `Cmd+4` for Documents, or `Cmd+5` for Automations, matching the order of the app switcher. Holding `Cmd` with the switcher open shows each app's shortcut number beside it.
+- **Open Settings from the menu bar.** Choose **Cookie → Settings…** or press `Cmd+,`.
 - **Closing the window keeps the app running.** The red button and `Cmd+W` hide the window; clicking the Dock icon shows it again. `Cmd+Q` quits.
 - **The Dock badge follows the unread count in the background.** The page keeps running while the window is hidden, with background throttling off so it still reports itself as visible and goes on receiving mail.
 - **Menu bar item with quick add.** On macOS, a template icon in the menu bar displays the unread mail count and today's next upcoming calendar event beside it. Clicking it opens a compact popover showing the unread count, next event, and a quick-add form for creating a task (Inbox or Due today) or a note without switching away from what you are doing.
-- **New mail raises a notification.** A rise in the unread count while the window is hidden or unfocused shows a native notification with the unread total; clicking it opens the window.
+- **New mail raises a notification.** A rise in the unread count while the window is hidden or unfocused shows a native notification with the email's subject, preview, and **Done**, **Snooze**, and **Reply** actions; clicking it opens the window.
+- **Self-updating.** Packaged macOS releases check GitHub Releases on launch, every 6 hours, or immediately via **Cookie → Check for Updates…**. Downloads are verified against GitHub's SHA-256 digest and ad-hoc code signature, then swapped into place on restart while keeping your login.
+- **Custom macOS title bar.** Draws a titleless bar (`titlebar.html`) synced to the page's light or dark theme colours.
 
 ## Layout
 
 <FileTree>
 
-- main.js — creates the window and macOS menu bar tray; owns hide-on-close, the Dock badge, menu bar popover, new-mail notifications, default mail app registration, `mailto:` hand-off, permissions, and where links open
-- preload.js — supplies `navigator.setAppBadge` and `clearAppBadge` to the page, relays the next calendar event and quick-add requests, and delivers `mailto:` and notification actions to it
+- main.js — creates the window and macOS menu bar tray; owns hide-on-close, the Dock badge, menu bar popover, `Cmd+1`–`Cmd+5` view switching, `Cmd+,` Settings, new-mail notifications, default mail app registration, `mailto:` hand-off, permissions, and where links open
+- preload.js — supplies `navigator.setAppBadge` and `clearAppBadge` to the page, relays the newest unread mail, next calendar event, quick-add requests, in-app navigation, and page colours, and delivers `mailto:` and notification actions to it
+- titlebar.html — custom theme-synced macOS title bar
 - menubar.html — the macOS menu bar popover UI for status and task/note quick add
 - menubar.js — popover behaviour (theme sync, Task/Note switching, form submission, keyboard shortcuts)
 - menubar-preload.js — isolated IPC bridge for the menu bar popover
 - assets/
   - trayTemplate.png — 18×18 monochrome macOS menu bar template icon (with `@2x` Retina asset)
-- lib/policy.js — URL, `mailto:`, badge-count, menu bar formatting, popover placement, quick-add validation, new-mail, user-agent, and link-routing rules, with no Electron in them
+- lib/policy.js — URL, `mailto:`, shortcut, badge-count, menu bar formatting, popover placement, quick-add validation, new-mail, user-agent, and link-routing rules, with no Electron in them
+- lib/updater.js — zero-dependency GitHub Releases self-updater (SHA-256 digest and code-signature verification, swap on restart)
 - scripts/
   - build.mjs — packages and ad hoc signs `Cookie.app`, including its `mailto` URL type
   - smoke.mjs — runs the real main process against a stand-in page
@@ -99,4 +105,4 @@ The app is signed ad hoc, not with an Apple Developer ID, and is not notarised. 
 xattr -dr com.apple.quarantine /Applications/Cookie.app
 ```
 
-A copy built locally is not quarantined and opens without this step.
+Once installed from a release that includes the updater, Cookie updates itself via **Cookie → Check for Updates…** or its periodic 6-hour background check. A copy built locally is not quarantined and opens without the `xattr` step.
