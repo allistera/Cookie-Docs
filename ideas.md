@@ -179,6 +179,7 @@ Cookie's AI features are switched on and off in different places, and two of the
 - **Voice Notes** — Record, transcribe and extract actions from spoken notes.
 - **Publish a Document** — Share a page through a private read-only link that can be replaced or revoked, as calendar feeds can.
 - **Import Notes** — Bring in a folder of Markdown, an Obsidian vault, or a Notion or Evernote export, keeping folders, tags and images.
+- **Doc Tabs List** — a document map that sits beside the text and works as both a tab switcher and an outline. It shows a list of the document's tabs, any subtabs and the headings. Headings are nested under the tab you're on, and only appear if that tab has at least two.
 
 ## 🔎 Search
 
