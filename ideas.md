@@ -17,20 +17,6 @@ Turn Paper Trail into a personal purchase and transaction manager.
 
 Imagine opening Cookie and seeing _“Your headphones have three days left in their return window.”_
 
-### 3. Catch Me Up
-
-Create a personalised briefing for when you've been away. Choose **Since yesterday**, **Since Friday**, **While I was away** or a custom date range.
-
-Cookie would summarise:
-
-- Decisions made in email conversations
-- Things requiring your attention
-- Changed or cancelled meetings
-- New deadlines
-- Tasks completed and outstanding
-- Conversations that have already resolved themselves
-
-This could be particularly useful after a holiday or a busy week.
 
 ### 5. People — Everything about one person
 
