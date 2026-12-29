@@ -27,7 +27,7 @@
           "tasks",
           "search"
         ],
-        "note": "Ten API Workers on custom *-api.infinitywave.online domains, reached with CORS."
+        "note": "Twelve API Workers on custom *-api.infinitywave.online domains (plus cookie-mcp), reached with CORS and InboxHub WebSockets."
       },
       {
         "id": "services",
@@ -90,9 +90,9 @@
     {
       "id": "api",
       "type": "backend",
-      "label": "Legacy send API",
-      "sublabel": "/api/send compatibility",
-      "brand": "vercel",
+      "label": "Send API",
+      "sublabel": "send · DO clock · flusher",
+      "brand": "cloudflare",
       "pos": [
         420,
         60
@@ -106,7 +106,7 @@
       "id": "labels",
       "type": "backend",
       "label": "Mail APIs",
-      "sublabel": "emails · messages · labels",
+      "sublabel": "emails · messages · labels · drafts",
       "brand": "cloudflare",
       "pos": [
         420,
@@ -135,7 +135,7 @@
     {
       "id": "tasks",
       "type": "backend",
-      "label": "AI + event APIs",
+      "label": "AI + Realtime APIs",
       "sublabel": "ai · notifications · receipts",
       "brand": "cloudflare",
       "pos": [
@@ -150,8 +150,8 @@
     {
       "id": "search",
       "type": "backend",
-      "label": "Cloudflare send API",
-      "sublabel": "send + flusher binding",
+      "label": "Automations + MCP",
+      "sublabel": "automations · cookie-mcp",
       "brand": "cloudflare",
       "pos": [
         420,
@@ -224,7 +224,7 @@
   "boundaries": [
     {
       "kind": "region",
-      "label": "Vercel",
+      "label": "Cloudflare (Send)",
       "wraps": [
         "api"
       ]
@@ -354,8 +354,8 @@
       "title": "Cross-origin hop",
       "items": [
         "Workers run a CORS allowlist",
-        "Cookie-Web CSP must permit https://*.infinitywave.online in connect-src",
-        "Worker routes use clean paths on ten custom domains"
+        "Cookie-Web CSP permits https://*.infinitywave.online and wss://*.infinitywave.online",
+        "Worker routes use clean paths on twelve custom API domains + mcp"
       ]
     },
     {
@@ -363,7 +363,7 @@
       "title": "No direct data access",
       "items": [
         "Browser and iOS never talk to Postgres directly",
-        "Search and mailbox Q&A are backed by Meilisearch"
+        "Search and assistant chat reach Meilisearch privately over Workers VPC"
       ]
     }
   ]

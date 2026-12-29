@@ -16,7 +16,7 @@
           "workers_api",
           "db"
         ],
-        "note": "Both clients use the Worker APIs; the browser alone retains Vercel send compatibility."
+        "note": "Cookie-Web serves from Cloudflare Static Assets; both clients call the Cookie API Workers."
       },
       {
         "id": "worker-processing",
@@ -40,7 +40,7 @@
           "crons",
           "db"
         ],
-        "note": "The runtimes share Cookie-Worker's Postgres schema plus two narrow Worker service bindings."
+        "note": "The runtimes share Cookie-Worker's Postgres schema plus Worker service bindings."
       }
     ]
   },
@@ -64,7 +64,7 @@
       "id": "web",
       "type": "frontend",
       "label": "Cookie-Web SPA",
-      "sublabel": "Vue app on Vercel",
+      "sublabel": "Vue app on Cloudflare",
       "pos": [
         40,
         170
@@ -91,9 +91,9 @@
     {
       "id": "api",
       "type": "backend",
-      "label": "Legacy send API",
-      "sublabel": "Vercel /api/send",
-      "brand": "vercel",
+      "label": "cookie-web Worker",
+      "sublabel": "Static Assets + /api/health",
+      "brand": "cloudflare",
       "pos": [
         400,
         80
@@ -107,7 +107,7 @@
       "id": "workers_api",
       "type": "backend",
       "label": "cookie-web-* Workers",
-      "sublabel": "10 browser/API services",
+      "sublabel": "12 API + cookie-mcp Workers",
       "brand": "cloudflare",
       "pos": [
         400,
@@ -137,7 +137,7 @@
       "id": "crons",
       "type": "backend",
       "label": "Background Workers",
-      "sublabel": "data-enricher, scheduled-send-flusher",
+      "sublabel": "enricher, flusher, file-indexer",
       "brand": "cloudflare",
       "pos": [
         400,
@@ -168,7 +168,7 @@
   "boundaries": [
     {
       "kind": "region",
-      "label": "Vercel",
+      "label": "Cloudflare (Web)",
       "wraps": [
         "api"
       ]
@@ -188,7 +188,7 @@
       "id": "web-api",
       "from": "web",
       "to": "api",
-      "label": "Auth0 bearer token",
+      "label": "SPA + /api/health",
       "variant": "emphasis"
     },
     {
@@ -251,18 +251,18 @@
       "dot": "cyan",
       "title": "Ownership",
       "items": [
-        "Cookie-Web owns the Vercel SPA",
-        "Cookie-Worker owns the schema, ten API and three background Workers",
+        "Cookie-Web owns the Cloudflare Workers Static Assets SPA and /api/health",
+        "Cookie-Worker owns the schema, 12 API, cookie-mcp and 5 background Workers",
         "Cookie-iOS is a client with no server-side state"
       ]
     },
     {
       "dot": "emerald",
-      "title": "Shared state + narrow bindings",
+      "title": "Shared state + service bindings",
       "items": [
         "Most coordination runs through the Postgres schema",
-        "Two Worker-to-Worker service bindings trigger internal work",
-        "Workers reach Postgres through Hyperdrive"
+        "Worker service bindings handle internal RPC, InboxHub pings, and health probes",
+        "Workers reach Postgres via Hyperdrive and Meilisearch via Workers VPC"
       ]
     },
     {

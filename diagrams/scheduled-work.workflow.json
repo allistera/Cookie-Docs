@@ -27,7 +27,7 @@
           "openai",
           "db"
         ],
-        "note": "Inbox triage only, written to Postgres for AI Today. News and task extraction do not run."
+        "note": "Inbox triage, daily news round-up, and commitments written to Postgres for AI Today. Per-email task extraction does not run."
       }
     ],
     "legend": {
@@ -47,7 +47,7 @@
   "lanes": [
     {
       "id": "send",
-      "label": "Scheduled sending · every 5 minutes"
+      "label": "Scheduled sending · DO alarm + 15-min safety net"
     },
     {
       "id": "storage",
@@ -55,7 +55,7 @@
     },
     {
       "id": "enrichment",
-      "label": "Email triage · saved UK schedule"
+      "label": "AI Today · Automations Workflow"
     }
   ],
   "mainPath": [
@@ -86,8 +86,8 @@
       "lane": "send",
       "col": 0,
       "type": "messagebus",
-      "label": "5-minute cron",
-      "sublabel": "Cloudflare trigger",
+      "label": "15-minute cron",
+      "sublabel": "safety net + DO alarm",
       "width": 132
     },
     {
@@ -134,8 +134,8 @@
       "lane": "enrichment",
       "col": 0,
       "type": "messagebus",
-      "label": "Hourly cron",
-      "sublabel": "+ on-demand POST /run",
+      "label": "Automations cron",
+      "sublabel": "5-min Workflow + /run",
       "width": 140
     },
     {
@@ -144,7 +144,7 @@
       "col": 1,
       "type": "backend",
       "label": "data-enricher",
-      "sublabel": "Inbox triage only",
+      "sublabel": "triage, news & commitments",
       "brand": "cloudflare",
       "width": 150
     },
@@ -223,10 +223,10 @@
     },
     {
       "dot": "amber",
-      "title": "Third cron",
+      "title": "Other background jobs",
       "items": [
-        "mail-app-ingest's 15-minute sweep retries AI enrichment its queue left unfinished",
-        "Covered in the inbound-mail flow"
+        "mail-app-ingest's 15-minute crons retry AI sorting and repair search drift",
+        "file-indexer queue, 30-min RSS feeds, 1-min notifications, and hourly R2 backup"
       ]
     }
   ]

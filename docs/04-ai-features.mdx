@@ -3,7 +3,7 @@ title: AI features
 description: Every AI capability in Cookie, which component implements it, and the safety boundaries each one keeps.
 ---
 
-Cookie's AI features are deliberately narrow: each one assists a specific, familiar task. The one exception is an automation, whose model acts on the user's tasks on a schedule the user set, with tools limited to tasks. The full design rationale lives in Cookie-Web's `docs/AI-CAPABILITIES-REPORT.md`; this page explains what's shipped and how the pieces work together.
+Cookie's AI features are deliberately narrow: each one assists a specific, familiar task. The one exception is an automation, whose model acts on the user's Cookie account (and any connected MCP servers they select) on a schedule, an incoming email event, or a chained trigger, with destructive Cookie tools excluded from unattended runs. The full design rationale lives in Cookie-Web's `docs/AI-CAPABILITIES-REPORT.md`; this page explains what's shipped and how the pieces work together.
 
 | Capability | Component | Model/API |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Cookie's AI features are deliberately narrow: each one assists a specific, famil
 | Natural-language calendar drafts | `cookie-web-calendar` (Cookie-Worker) | OpenAI Responses API |
 | Link-only unsubscribe assistance | `cookie-web-messages` (Cookie-Worker) | OpenAI Responses API |
 | AI Today: inbox triage | `data-enricher` (Cookie-Worker) | OpenAI Responses API |
-| Automations (an AI Task on a schedule) | `cookie-web-automations` (Cookie-Worker) | OpenAI Responses API with function tools |
+| Automations (scheduled, event-triggered, or chained AI Tasks) | `cookie-web-automations` (Cookie-Worker) | OpenAI Responses API with function tools via Cloudflare Workflows |
 
 ## Models
 
@@ -39,7 +39,7 @@ Every model is an OpenAI model called with the one `OPENAI_API_KEY` each Worker 
 | AI Today triage | `gpt-6-luna`, or `gpt-6.1-terra` (1 / 5) when chosen in Settings | 0.10 / 0.50 | Settings → AI Today |
 | Automation runs | `gpt-6-luna` | 0.10 / 0.50 | `OPENAI_AUTOMATION_MODEL` on `cookie-web-automations` |
 | Document chat | `gpt-6.1-sol` | 2 / 10 | `OPENAI_DOCUMENT_CHAT_MODEL` |
-| Mailbox Q&A (`POST /ask`, legacy) | `gpt-6-luna`, no reasoning pass | 0.10 / 0.50 | `OPENAI_ASK_MODEL` |
+| Mailbox Q&A (`POST /ask`, legacy) and Ask this Space (`POST /spaces/:id/ask`) | `gpt-6-luna`, no reasoning pass | 0.10 / 0.50 | `OPENAI_ASK_MODEL` |
 | Assistant chat | `gpt-5.4-mini` | 0.75 / 4.50 | `OPENAI_CHAT_MODEL` |
 | Search embeddings | `text-embedding-3-small` | 0.02 / n/a | none: changing it means re-embedding every index |
 
@@ -59,7 +59,7 @@ AI Inbox is Cookie's normal mailbox with assistance layered around it — not a 
 | When the user asks | Search, the assistant chat, a thread summary, or AI Compose | A result or draft is returned to the authenticated client |
 | When the user sends a reply | Reply Coverage | Questions in the original email that the reply leaves open are listed before it goes; the user can answer them or send anyway |
 | While the user writes a message | Writing suggestions | The likely next words are shown in grey after the caret; they join the message only if the user presses Tab |
-| On the AI Today Refresh automation's schedule or on refresh | AI Today triage | Recent-inbox triage is stored for AI Today; news and task extraction do not run |
+| On the AI Today Refresh automation's schedule or on refresh | AI Today triage, news round-up, and commitments | Recent-inbox triage, daily news round-up (built once per UK day on scheduled runs), and commitment checks are stored for AI Today; per-email task extraction does not run |
 
 ## What happens when mail arrives
 
@@ -235,9 +235,9 @@ AI Today reads the dashboard through `GET /tasks`. The `data-enricher` Worker re
 - **Today's Events** — the day's calendar events from `GET /calendar-events`, shown only when there is at least one, each opening in Calendar. This is a read of the calendar Worker, not an AI feature; see [Today's events in AI Today](/components/cookie-web#todays-events-in-ai-today).
 - **Suggested to-dos** — Cookie's own Tasks due today or overdue (the same `task_items` the Tasks app edits, served by `cookie-web-tasks`) plus stored extracted action items from important mail, most-pressing first. The enricher does not extract tasks. Completing or rescheduling one here updates it in the Tasks app.
 - **Email triage** — Inbox mail from the last 24 hours, plus mail marked done in that time, divided into **Reply Needed**, **Review**, and **Noise**, rebuilt on the schedule of the AI Today Refresh automation (to begin with hourly, 09:00–19:00 Europe/London, every day) or on demand. Recently done mail stays listed, ticked, rather than disappearing from the day's triage.
-- **News round-up** — existing stored snapshots remain readable. The enricher does not fetch feeds, rank news, or write news snapshots.
+- **News round-up** — daily GitHub, Product Hunt (when `PRODUCT_HUNT_TOKEN` is set), and UK headlines round-up built by `data-enricher`. Scheduled runs (`scheduled=1`) leave an existing round-up for that UK day in place; a manual refresh rebuilds it.
 
-`POST /tasks/refresh` calls `data-enricher`'s `POST /run?phase=today` over the `ENRICHER` service binding, carrying the shared trigger token and enforcing the configured owner before the triage-only rebuild. The legacy `digest` alias and a request without a phase also run only triage. News and per-email task extraction are excluded from every trigger.
+`POST /tasks/refresh` calls `data-enricher`'s `POST /run?phase=today` over the `ENRICHER` service binding, carrying the shared trigger token and enforcing the configured owner before running triage, news (skipped on scheduled runs if already built that UK day), and commitment checks. The legacy `digest` phase runs triage alone. Per-email task extraction is excluded from every trigger.
 
 ## Calendar interpretation
 
@@ -288,7 +288,7 @@ Triage is a view, not a mailbox mutation. It never sends, archives, or deletes a
 - **Forwarding first**: in `mail-app-ingest`, storage, classification, and monitoring failures never intentionally block mail delivery.
 - **Server-trusted context**: AI Compose and reply context are fetched server-side, never trusted from the client. Writing suggestions load reply context the same way.
 - **Constrained egress**: AI unsubscribe can submit only a validated form to a related public HTTPS host; arbitrary model-selected requests are rejected. Its page and form requests go through the same safe-HTTPS policy as every other fetch of a URL from mail or settings (see [Cookie-Worker](/components/cookie-worker#requests-to-urls-from-mail-or-settings)).
-- **Bounded automation**: AI never sends mail, and deletes none itself. If the owner switches on Email Expiry, mail the classifier marked as short-lived with at least `0.9` confidence is deleted after the days they chose. An [automation](/components/cookie-worker#automations-cookie-web-automations)'s model can read the user's projects, tasks, labels, filters and task comments, create and change projects and tasks, sync Todoist and rebuild AI Today, but has no tool that deletes, sends mail or reaches outside tasks; it is told to treat tool results as data, and a run is bounded to 8 model calls and 40 tool calls. Only a spam verdict at or above `0.98` changes folder placement automatically; each label's `auto_apply` setting independently controls whether AI may apply it.
+- **Bounded automation**: AI never sends mail, and deletes none itself. If the owner switches on Email Expiry, mail the classifier marked as short-lived with at least `0.9` confidence is deleted after the days they chose. An [automation](/components/cookie-worker#automations-cookie-web-automations)'s model can use Cookie MCP's non-destructive tools (mail, labels, drafts, calendars, tasks, documents, search, commitments, push notifications), sync Todoist, rebuild AI Today, and call any connected third-party or custom MCP servers the owner ticked for that automation. Destructive Cookie tools (deleting records, sending mail, cancelling scheduled sends) are excluded from unattended runs; dry runs intercept write tools without mutating state. The model is told to treat tool results as data, and a run is bounded to 8 model calls and 40 tool calls. Only a spam verdict at or above `0.98` changes folder placement automatically; each label's `auto_apply` setting independently controls whether AI may apply it.
 - **Rate limits**: `0039_api_rate_limits.sql` gives AI and enricher requests durable, per-user Postgres counters shared across serverless instances — see [Data model](/data-model#rate-limits).
 - **Sanitised error reporting**: `mail-app-ingest` reports failures to Sentry without email or model content (`sentry.js`).
 

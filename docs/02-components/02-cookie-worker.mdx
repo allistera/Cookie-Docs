@@ -11,21 +11,21 @@ The `cookie-web-*` Workers serve Cookie's browser APIs on custom domains, `cooki
 
 | Worker | Trigger | Purpose |
 | --- | --- | --- |
-| `cookie-web-ai` | HTTP | `POST /command-plan` ([natural-language command bar](/ai-features#natural-language-command-bar)), `/compose`, `/summarize`, `/document`, `/rule-draft` on a shared durable AI quota; `POST /compose-suggest` (the composer's [writing suggestions](/ai-features#writing-suggestions)), `POST /reply-coverage` ([Reply Coverage](/ai-features#reply-coverage)) and `POST /meeting-follow-through` ([Meeting Follow-through](/ai-features#meeting-follow-through)), each on a quota of its own |
-| `cookie-web-automations` | HTTP + 5-minute cron | `/automations`, `/automations/run` and `/automation-runs`: a person's [automations](#automations-cookie-web-automations) (an AI Task on a cron schedule), the cron that runs the ones that have come due by giving each task to an OpenAI model with Cookie's task tools, and the record of each run |
-| `cookie-web-calendar` | HTTP | `/calendar-events`, `/calendars`, and `POST /calendar-availability`, including recurrence, ICS sync (listing the calendars also refreshes, in the background, the two stalest subscriptions last synced more than 12 hours ago), fresh availability reads, and natural-language event drafts |
+| `cookie-web-ai` | HTTP | `POST /command-plan` ([natural-language command bar](/ai-features#natural-language-command-bar)), `/compose`, `/summarize`, `/document`, `/rule-draft` on a shared durable AI quota; `POST /document-chat`, `POST /rule-preview`, `POST /compose-suggest` (`SUGGEST_RATE_LIMITER` binding), `POST /reply-coverage` (`COVERAGE_RATE_LIMITER` binding), and `POST /meeting-follow-through` ([Meeting Follow-through](/ai-features#meeting-follow-through)), each on a quota of its own |
+| `cookie-web-automations` | HTTP + 5-minute cron + Workflow | `/automations`, `/automations/run`, `/automations/dry-run`, `/automation-runs`, and `/mcp-connections` (including `/mcp-connections/custom`): scheduled, `email_received` event-triggered, and chained [automations](#automations-cookie-web-automations), dispatched through Cloudflare Workflows (`AutomationRunWorkflow`) using Cookie MCP's non-destructive tools and any selected third-party or custom MCP servers |
+| `cookie-web-calendar` | HTTP | `/calendar-events`, `/calendars`, `/calendar-feeds`, `/google-calendar`, and `POST /calendar-availability`, including recurrence, ICS sync (listing the calendars also refreshes, in the background, the two stalest subscriptions last synced more than 12 hours ago), fresh availability reads, and natural-language event drafts |
 | `cookie-web-drafts` | HTTP | `/drafts`: server-side composer drafts, the composer's autosave, and the star that keeps a draft from the 30-day deletion |
-| `cookie-web-emails` | HTTP | keyset-paginated `/emails` lists, `/emails/state` bootstrap, composer preferences, and out-of-office settings |
-| `cookie-web-labels` | HTTP | label and label-rule CRUD and condition previews |
-| `cookie-web-messages` | HTTP | message body/state/labels/unsubscribe, attachments, the attachment library, thread bodies, contacts, calendar invitation state, and the list of subscriptions |
-| `cookie-web-notifications` | HTTP + cron | `/notification-event` claim/ack lease for browser notifications; `GET/PUT/DELETE /ntfy` settings (per-user server, topic and encrypted access token) and the minute cron for mail and [reminders](#reminders) |
-| `cookie-web-receipts` | HTTP + email clients | authenticated receipt status plus an unauthenticated, flood-guarded tracking pixel |
-| `cookie-web-search` | HTTP | Unified search including calendar events and file text, saved mail views and assistant chat |
-| `cookie-web-send` | HTTP + service binding + 15-minute cron | immediate/scheduled delivery through Cloudflare Email Sending, automatic replies, calendar invitation replies, cancellation, follow-up state, agent send confirmations, and `/send/flush` |
-| `cookie-web-tasks` | HTTP + service binding + hourly cron | AI Today, Tasks/projects/subtasks/labels/saved filters, Todoist sync, Documents, uploaded files, unified `/recycle-bin` (list, restore, permanent delete, and 30-day purge), preferences, and enricher refresh; the hourly cron purges expired recycle-bin items, cleans up private objects, and backs up files |
-| `file-indexer` | Every minute | Reads private PDFs and Word files, recognizes English scans and indexes text in PostgreSQL |
-| `mail-app-ingest` | Email + queue + 15-minute cron | inbound parse/store/forward, classification, indexing, and recovery |
-| `cookie-mcp` | HTTP (MCP clients) | the [remote MCP server](#cookie-mcp-server): `cookie_` tools over mail, labels, drafts and sending, calendar, tasks and documents, reaching the API Workers over service bindings |
+| `cookie-web-emails` | HTTP | keyset-paginated `/emails` lists, `/emails/state` bootstrap, `/emails/journal`, sender screening, composer preferences, out-of-office, spam retention, and email expiry |
+| `cookie-web-labels` | HTTP | label and multi-action label-rule CRUD and condition previews |
+| `cookie-web-messages` | HTTP + 30-minute cron | message body/state/labels/unsubscribe, attachments, attachment library, contacts, People directory/dossier/dates/keep-in-touch (`/messages/people*`, `/messages/contact-insights`), commitments, private notes, Read Later, Smart Snooze tasks, calendar invitations, subscriptions, and RSS/Atom feeds (`/messages/feeds`, `/messages/feed-items`, refreshed every 30 minutes) |
+| `cookie-web-notifications` | HTTP + WebSocket + 1-minute cron | `InboxHub` Durable Object WebSockets (`POST /ws-ticket`, `GET /ws`) and `InboxInternal` RPC entrypoint for content-free inbox pings; `/notification-event` and `/push-event` claim/ack leases; `POST /push` for automation push notifications; `GET/PUT /reminders` and `POST /reminder-event`; `GET/PUT/DELETE /ntfy` settings; and the every-minute cron for reminders, automation pushes, and ntfy delivery |
+| `cookie-web-receipts` | HTTP + email clients | authenticated receipt status plus an unauthenticated tracking pixel guarded by the `PIXEL_RATE_LIMITER` binding |
+| `cookie-web-search` | HTTP | Unified search (mail, documents, tasks, calendar events, and indexed files), Spaces (`/spaces`, `/spaces/:id/ask`), Timeline (`/timeline`), saved views/pinned searches (`/saved-views`), and assistant chat (`POST /chat`) |
+| `cookie-web-send` | HTTP + service binding + 15-minute cron | immediate/scheduled delivery through Cloudflare Email Sending (`ScheduledSendClock` Durable Object), automatic replies, calendar invitation replies, cancellation, follow-up state, agent send confirmations, `/send/flush`, and a 15-minute cron reconciling outbound deliveries |
+| `cookie-web-tasks` | HTTP + service binding + hourly cron | AI Today, Tasks/projects/subtasks/labels/saved filters/comments/dependencies/templates/habits, Todoist sync, Documents (versions, links, related wiki suggestions), uploaded files (with Cloudflare Images `IMAGES` binding for 320×320 WebP thumbnails), unified `/recycle-bin` (list, restore, permanent delete, and 30-day purge), preferences, and enricher refresh; the hourly cron purges expired recycle-bin items, cleans up private objects, and backs up files |
+| `file-indexer` | Queue + 15-minute cron | Consumes `file-index-events` (R2 `object-create` notifications and continuation messages) with a 15-minute safety cron; reads private PDFs and Word files, OCRs English scans, and indexes text in PostgreSQL |
+| `mail-app-ingest` | Email + queue + two 15-minute crons | inbound parse/store/forward, classification, `INBOX_PUSH` pings, `mail-ai-retry` queue, `*/15 * * * *` sweeps (AI recovery, search drift, spam/draft/expiry/notification purges, health checks), and `7,22,37,52 * * * *` workspace search-drift sweep |
+| `cookie-mcp` | HTTP (MCP clients) | the [remote MCP server](#cookie-mcp-server): 60 `cookie_` tools over mail, labels, drafts and sending, calendar, commitments, notifications, tasks and documents, reaching nine API Workers over `Internal` service bindings |
 | `blog-email-publish` | Email | turns an email from the blog's owner into a Markdown article committed to the blog repository |
 | `data-enricher` | HTTP | inbox triage, the news round-up and commitment checks, started by the AI Today Refresh automation or the page's refresh |
 | `scheduled-send-flusher` | 15-minute cron | invokes `cookie-web-send` to flush due scheduled messages and automatic replies |
@@ -55,11 +55,9 @@ recurrence rules and each task's saved due time. The worker checks the current
 schedule and settings again at delivery. Completed tasks and deleted or moved
 items drop out of the old schedule.
 
-Each private `inbox-changed` broadcast carries only `REMINDER` and an event ID.
-An enabled browser claims the reminder for 30 seconds via `POST /reminder-event`
-and acknowledges it there after display. The cron retries unacknowledged
-reminders and failed ntfy publishes independently until the five-minute window
-ends. Apply migration `0146_reminders.sql`, then deploy `cookie-web-calendar`,
+Each `InboxHub` WebSocket ping carries only `{ op: 'REMINDER', event_id }` (or `INSERT`/`UPDATE`/`DELETE`/`PUSH`).
+An enabled browser obtains a short-lived ticket via `POST /ws-ticket`, connects to `GET /ws` on `cookie-web-notifications` (backed by the per-user `InboxHub` Durable Object using the WebSocket Hibernation API), claims the reminder for 30 seconds via `POST /reminder-event`, and acknowledges it there after display. The cron retries unacknowledged
+reminders, automation pushes (`deliverAutomationPushes`), and failed ntfy publishes independently until their windows end. Apply migration `0146_reminders.sql`, then deploy `cookie-web-calendar`,
 `cookie-web-notifications` and Cookie-Web in that order. The calendar Worker
 preserves timed event IDs across subscription refreshes to avoid duplicate alerts.
 
@@ -312,11 +310,11 @@ The assistant chat reads the same rows for questions such as "What did I work on
 
 ## Search inside files
 
-Migration `0148_file_search.sql` queues existing PDFs, `.doc` and `.docx` files and adds triggers for new uploads and attachments. The scheduled `file-indexer` Worker reads the private R2 object. PDFium reads PDF text and renders scanned pages for Tesseract. The English recognition model ships with the Worker. Word extraction uses the document text, including headers and footnotes.
+Migration `0148_file_search.sql` queues existing PDFs, `.doc` and `.docx` files and adds triggers for new uploads and attachments. R2 `object-create` events trigger the `file-indexer` Worker immediately through the `file-index-events` queue, multi-page or early-yielded batches enqueue continuation messages on the same queue, and a 15-minute cron (`*/15 * * * *`) acts as a safety sweep for missed events or failed enqueues. PDFium reads PDF text and renders scanned pages for Tesseract. The English recognition model ships with the Worker. Word extraction uses the document text, including headers and footnotes.
 
 The Worker leases work in small batches. It continues long PDFs across runs and parks an item after three failed attempts. It accepts up to 25 MiB per object, 100,000 characters per PDF page and one million per Word document. Password-protected or malformed files can remain searchable by name alone. Text stays in indexed PostgreSQL chunks with PDF page numbers. Access follows the current owner and mail visibility. Replacing or deleting the stored object through its source row invalidates the corresponding index.
 
-Deploy the migration before `file-indexer`, `cookie-web-search`, `cookie-web-messages` and `cookie-web-tasks`. The indexer uses `HYPERDRIVE` and `FILES`. It has no public HTTP route.
+Deploy the migration before `file-indexer`, `cookie-web-search`, `cookie-web-messages` and `cookie-web-tasks`. The indexer uses `HYPERDRIVE`, `FILES`, and `FILE_INDEX_QUEUE`. It has no public HTTP route.
 
 
 ## Mail search operators
@@ -469,12 +467,15 @@ Calendar entries are placed on the clock of the `timeZone` sent with the answer,
 
 ## Cross-Worker calls
 
-Two service bindings keep internal orchestration on Cloudflare's network:
+Service bindings keep internal orchestration on Cloudflare's network:
 
 - `cookie-web-tasks` binds `ENRICHER` to `data-enricher`; `POST /tasks/refresh` forwards an authenticated, owner-checked rebuild request.
-- `scheduled-send-flusher` binds `SEND` to `cookie-web-send`; every five minutes it calls `POST /send/flush` with the shared bearer secret.
+- `scheduled-send-flusher` binds `SEND` to `cookie-web-send`; every 15 minutes it calls `POST /send/flush` with the shared bearer secret.
+- `mail-app-ingest`, `cookie-web-emails`, `cookie-web-labels`, `cookie-web-messages`, and `cookie-web-send` bind `INBOX_PUSH` to `cookie-web-notifications`'s `InboxInternal` RPC entrypoint to push content-free WebSocket pings into each user's `InboxHub` Durable Object.
+- `cookie-mcp` and `cookie-web-automations` bind the `Internal` entrypoint of nine API Workers (`cookie-web-emails`, `-messages`, `-labels`, `-search`, `-drafts`, `-send`, `-calendar`, `-tasks`, and `-notifications`).
+- `cookie-web` (from the Cookie-Web repo) binds the eleven checked `cookie-web-*` Workers and `cookie-mcp` for `/api/health`.
 
-Both target Workers retain public routes for operations/debugging, so their token checks still apply to service-binding calls.
+Target Workers that also expose public routes (`data-enricher`, `cookie-web-send`) keep their token checks on service-binding calls.
 
 ## mail-app-ingest
 
@@ -488,7 +489,7 @@ Cloudflare Email Routing
   -> mail-ai-retry queue: classify after 1 and 5 minutes if not done
 ```
 
-Forwarding is primary. Parsing above 10 MiB, optional storage/indexing, AI, attachment, or monitoring failures never intentionally block it. A message the parser cannot read is forwarded once and accepted without being stored, logged as `store_skipped_parse_failed` and reported to Sentry under the `parse` operation, since the same bytes would fail on every redelivery. `List-Unsubscribe` and `List-Unsubscribe-Post` are kept up to 16 KiB, where other header values stop at 2,048 characters, because a cut unsubscribe link does not work. Only spam scored at least `0.98` moves out of Inbox. The 15-minute cron retries up to ten classifications the queue left pending or failed and also repairs eligible search-index drift without re-forwarding mail.
+Forwarding is primary. Parsing above 10 MiB, optional storage/indexing, AI, attachment, or monitoring failures never intentionally block it. A message the parser cannot read is forwarded once and accepted without being stored, logged as `store_skipped_parse_failed` and reported to Sentry under the `parse` operation, since the same bytes would fail on every redelivery. `List-Unsubscribe` and `List-Unsubscribe-Post` are kept up to 16 KiB, where other header values stop at 2,048 characters, because a cut unsubscribe link does not work. Only spam scored at least `0.98` moves out of Inbox. Two 15-minute crons run maintenance without re-forwarding mail: `*/15 * * * *` retries up to ten pending/failed classifications, sweeps message search drift, purges expired spam/drafts/mail/notification events, sweeps stale held tasks, and runs inbound/DB health checks; `7,22,37,52 * * * *` repairs document and task workspace search drift.
 
 One kind of message is stored but not forwarded: mail the forwarding mailbox itself auto-forwarded to Cookie. Gmail marks its auto-forwards with an envelope sender of the form `<account>+caf_=<recipient>@gmail.com`. When that account is `FORWARD_TO`, Gmail already holds the original, so sending it back added nothing and Gmail rate limited the copies (`421 4.7.28`), which made it redeliver stored messages for hours. The Worker logs `forward_skipped_auto_forwarded` for these and sets `cookie.forward.outcome` to `skipped_auto_forwarded`.
 
@@ -695,7 +696,7 @@ Files uploaded to Documents are handled by `cookie-web-tasks` under `/files`. By
 | `GET /files?q=<words>` | Searches the caller's files in every folder: those whose name contains the words, whatever their case, newest first. Returns at most 100 with `truncated: true` when there are more. `q` with `folder` is a `400` |
 | `POST /files` | `multipart/form-data` with `file` and optional `folder` and `source_attachment`. The declared `Content-Length` is checked before the body is read; the object is written first and removed again if the metadata insert fails |
 | `GET /files/:id` | Metadata for one owned file |
-| `GET /files/:id/content` | The bytes, served `inline` only for sniffed JPEG, PNG, GIF, WebP, and PDF, otherwise as an `attachment`, always with `nosniff` |
+| `GET /files/:id/content` | The bytes, served `inline` only for sniffed JPEG, PNG, GIF, WebP, and PDF, otherwise as an `attachment`, always with `nosniff`. Passing `?thumbnail=1` for supported images returns a 320×320 WebP thumbnail via the Cloudflare Images (`IMAGES`) binding |
 | `PATCH /files/:id` | Rename, or move to another owned folder or the root |
 | `DELETE /files/:id` | Deletes the row, then the object; a failed object delete is reported to Sentry, not surfaced |
 
@@ -846,7 +847,7 @@ A confirmed unsubscribe (`status: unsubscribed` from the one-click, `mailto:` or
 
 Nothing is stored for the library. A sent message keeps its files in `attachments` like a received one, so the list is one read over `attachments` and `messages`, with `messages.is_sent` giving the direction. Trash, confirmed spam and mail that is held or blocked by sender screening are left out. `id` is the id `GET /messages/attachment-content?id=` downloads: it streams the bytes with a `Content-Disposition` carrying the original filename, and Cookie-Web saves them under that name. Object keys are anonymous (`mail-attachments/<hash>/<index>`), which is why the Worker supplies the name; `downloadable` is `false` for a file whose bytes were not stored at delivery. The object key never leaves the Worker. `correspondent` is the sender of a received file or the first `To` recipient of a sent one, with `others` counting the remaining `To` recipients, and is `null` when the mail names nobody. `unread`, `starred` and `archived` describe the email, so the client can open it from the list in the state it is in.
 
-`embedded` is read from the mail rather than recorded at delivery: an image on a message whose HTML shows a `cid:` picture (`src="cid:…"` or `url(cid:…)`). Ingest does not keep which parts were inline, so every image of such a message is treated as part of its body, including a photo attached to an email that also has a logo in its signature; `embedded=1` lists them all. The body is only examined for image attachments. On the production mailbox (about 570 attachments) the read takes about 40 ms.
+`embedded` is persisted on each row as `attachments.is_inline` (migrations `0154` and `0155`, set by a trigger on insert) so listing attachments does not detoast or regex-scan `messages.body_html`: an image on a message whose HTML shows a `cid:` picture (`src="cid:…"` or `url(cid:…)`) is marked inline, and `embedded=1` lists them all.
 
 The cursor is `<sent_at>|<attachment id>` with the timestamp in microseconds, bound as text so that postgres.js does not round it to milliseconds and skip or repeat a row.
 
@@ -854,22 +855,27 @@ The cursor is `<sent_at>|<attachment id>` with the timestamp in microseconds, bo
 
 ## Automations (`cookie-web-automations`)
 
-An automation is a name, an AI Task and a cron schedule. A model carries out the AI Task using the automation's selected connections and Cookie's automation-specific jobs. The Worker stores automations, runs them and keeps a record of each run.
+An automation is a name, an AI Task, and a trigger (a cron schedule, an `email_received` event trigger, or chaining on another automation's successful completion). A model carries out the AI Task using the automation's selected connections and Cookie's automation-specific jobs, executed durably through Cloudflare Workflows (`AutomationRunWorkflow`, workflow `cookie-automation-run`). The Worker stores automations, runs them and keeps a record of each run.
 
 | Route | What it does |
 | --- | --- |
 | `GET /automations` | The caller's automations |
 | `POST /automations` | Creates one from `{ name, instruction, trigger }`; an account can have 20 |
-| `PATCH /automations` | Changes `name`, `instruction`, `enabled` or `trigger` of `{ id }` |
+| `PATCH /automations` | Changes `name`, `instruction`, `enabled`, `trigger`, `useCookieMcp`, or `mcpServers` of `{ id }` |
 | `DELETE /automations` | Deletes `{ id }` and its runs; a [system automation](#system-automations) answers `409` |
 | `POST /automations/run` | Runs `{ id }` now and returns its outcome. Returns HTTP 409 if the automation is already running |
+| `POST /automations/dry-run` | Previews `{ id }` or an unsaved draft with write tools intercepted so nothing is mutated |
 | `GET /automation-runs` | The caller's latest 30 runs, newest first |
-| `GET /automation-runs?id=<run-id>` | The outcome, output, and tool log for one run owned by the caller |
+| `GET /automation-runs?automationId=<id>` | Recent runs for one automation owned by the caller |
+| `GET /automation-runs?id=<run-id>` | The outcome, inputs, model, output, and tool log for one run owned by the caller |
 
-An automation is a row in `automations` (migrations `0120` to `0122`):
+An automation is a row in `automations` (migrations `0120`–`0126`, `0159`–`0160`):
 
 - **`instruction`** is the AI Task: what the automation does, in the person's own words, up to 2,000 characters.
-- **`trigger`** is a cron expression read in a named time zone, so a time stays at the same local time when the clocks change: `{ "type": "cron", "expression": "0 7-20 * * *", "timeZone": "<IANA zone>" }`. The five fields are minute, hour, day of month, month and day of week, with the usual numbers, ranges (`9-17`), lists (`1,15`), steps (`*/2`, `9-17/2`) and `*`. Days of the week are `0` to `7` (both ends Sunday) or `sun` to `sat`; when both day fields are restricted, a day matching either runs. The minute is a single number, so an automation runs at most once an hour: each run is a model call. A schedule that never falls on a real date (30 February) is refused. The two shapes stored before cron (`schedule` and `interval`) are still read, as the cron expression they amount to.
+- **`trigger`** is one of:
+  - a cron expression read in a named time zone (`{ "type": "cron", "expression": "0 7-20 * * *", "timeZone": "<IANA zone>" }`), where the minute is a single number so an automation runs at most once an hour;
+  - an `email_received` event trigger (`0159`), firing on new incoming mail matching optional sender, subject, or label filters from `event_cursor_at` forward and deduplicated through `automation_events` (7-day retention);
+  - a chained trigger firing when a named parent automation finishes successfully, receiving the parent's summary and output.
 
 Two clock changes a year need a rule of their own. A time the clocks skip runs at the instant they jump: 02:30 on a night that goes from 02:00 straight to 03:00 runs at 03:00. A time that happens twice, when the clocks go back, runs once, at the first of the two.
 
@@ -877,13 +883,13 @@ Two clock changes a year need a rule of their own. A time the clocks skip runs a
 
 ### What a run does
 
-A run (`src/agent.js`) sends the AI Task to the OpenAI Responses API (`gpt-6-luna`, or `OPENAI_AUTOMATION_MODEL`) with the date and time in the automation's zone and a set of function tools. The model calls the tools it needs, is given each result, and ends with whether the task was done, a short summary, and any requested written output. The summary appears under Recent activity. Nothing is stored at OpenAI (`store: false`), so each step sends the run so far. A run is bounded to 8 model calls and 40 tool calls; a task that needs more fails saying so.
+A run (`src/agent.js`, executed durably for scheduled/event/chained runs via `AutomationRunWorkflow` in `src/workflow.js`) sends the AI Task to the OpenAI Responses API (`gpt-6-luna`, or `OPENAI_AUTOMATION_MODEL`) with the date and time in the automation's zone and a set of function tools. Inside the Workflow, each model turn and tool call is checkpointed as its own `step.do()` (model steps retry up to twice with exponential backoff; tool steps do not auto-retry to avoid duplicate mutations) so a Worker restart or transient OpenAI outage resumes from the last completed step. The model calls the tools it needs, is given each result, and ends with whether the task was done, a short summary, and any requested written output. The summary appears under Recent activity. Nothing is stored at OpenAI (`store: false`), so each step sends the run so far. A run is bounded to 8 model calls and 40 tool calls; a task that needs more fails saying so.
 
-Migration `0125` adds a field for the written output and ordered tool outcomes. The tool log records names and success or failure. It excludes arguments, raw results, and model reasoning. Details are saved when the run settles and expire with the run after 30 days. Older runs retain their summaries.
+Runs persist their trigger inputs, model, written output, and ordered tool outcomes (`0125` and subsequent automation migrations). The tool log records names and success or failure, excluding arguments, raw results, and model reasoning. Details are saved when the run settles and expire with the run after 30 days. Older runs retain their summaries.
 
 The tools (`src/tools.js`):
 
-- **Cookie MCP's non-destructive tools** run as the owner when Cookie is selected. These cover mail, labels, drafts, calendars, tasks, documents, and search. Email sending, scheduled-send cancellation, and tools that delete records are excluded from unattended runs. Migration `0126` adds `automations.use_cookie_mcp` with a default of `true`. The `useCookieMcp` field on create and update controls the tools independently of third-party connections.
+- **Cookie MCP's non-destructive tools** run as the owner when Cookie is selected. These cover mail, labels, drafts, calendars, commitments, tasks, documents, search, and push notifications (`cookie_send_push_notification`, delivering via ntfy and browser push, `0160`). Email sending, scheduled-send cancellation, and tools that delete records are excluded from unattended runs. Migration `0126` adds `automations.use_cookie_mcp` with a default of `true`. The `useCookieMcp` field on create and update controls the tools independently of third-party connections.
 - **Three whole jobs**, each fixed code behind one tool call (`src/jobTools.js`):
   - `cookie_reschedule_overdue_tasks` moves every open task whose due date has passed to today. Only the date changes: a repeating task keeps its schedule and a timed task keeps its time. One call moves at most 100 tasks, oldest first. Tasks mirrored from Todoist are left alone while that connection syncs tasks, because a mirror's date comes from Todoist and the next sync would put it back; they are left out before the 100 are chosen. Each move carries the due date the run read (`ifDueDate`) and `ifOpen`, and `PATCH /task-items` answers `409` when the person has since given the task another date or completed it, so their newer edit wins.
   - `cookie_sync_todoist` is the same run as **Sync now**: `POST /tasks/todoist/sync`.
@@ -929,12 +935,14 @@ Two things keep hourly jobs from swamping the run log: `GET /automation-runs` re
 
 ### MCP connections
 
-The Worker also holds a person's connections to third-party MCP servers, shown under Automations, [Connections](/components/cookie-web#connection-details). The servers are a fixed directory in `src/mcpServers.js` (Todoist, `https://ai.todoist.net/mcp`); the browser names a server by id and never supplies an address.
+The Worker also holds a person's connections to third-party MCP servers, shown under Automations, [Connections](/components/cookie-web#connection-details). Built-in servers live in `src/mcpServers.js` (Todoist, `https://ai.todoist.net/mcp`), and users can also register **custom remote MCP servers by HTTPS URL** in `custom_mcp_servers` (migration `0161`, assigned an `mcp_<8 hex chars>` id). Every outbound request goes through `shared/safe-https.js`.
 
 | Route | What it does |
 | --- | --- |
-| `GET /mcp-connections` | The built-in Cookie connection and the caller's third-party connection status |
+| `GET /mcp-connections` | The built-in Cookie connection, built-in third-party servers, and the caller's custom servers with connection status |
 | `GET /mcp-connections?server=<id>` | How the server is signed in to (`oauth`, `token` or `none`), whether the caller is connected, and the tools it offers, each with its read-only hint |
+| `POST /mcp-connections/custom` `{ name, url }` | Registers a custom HTTPS MCP server and discovers its auth mode (`none`, `oauth`, or `token`) |
+| `DELETE /mcp-connections/custom` `{ id }` | Removes a custom MCP server and its stored credentials |
 | `POST /mcp-connections/oauth/start` `{ server }` | Registers Cookie with the server's authorization server and answers with the address to sign in at; ten starts per ten minutes per user |
 | `POST /mcp-connections/oauth/finish` `{ state, code }` | Trades the code the sign-in came back with for tokens |
 | `PUT /mcp-connections` `{ server, token }` | Connects with a pasted token, checked by listing the server's tools |
@@ -972,13 +980,13 @@ A scheduled run (`scheduled=1`) leaves the news round-up alone when it has alrea
 
 ## Cookie MCP server
 
-`cookie-mcp` is a remote MCP server at `https://mcp.infinitywave.online/mcp` that lets MCP clients such as Claude, Codex, and Hermes work with Cookie mail, labels, drafts, calendar, tasks, and documents through 42 `cookie_` tools. It is an OAuth resource server for Auth0 tokens issued to its own audience (`https://mcp.infinitywave.online/mcp`) and never forwards the client's token. After verifying it, the Worker reaches `cookie-web-emails`, `-messages`, `-labels`, `-search`, `-drafts`, `-send`, `-calendar`, and `-tasks` over service bindings to their `Internal` entrypoint, passing the verified identity as RPC data.
+`cookie-mcp` is a remote MCP server at `https://mcp.infinitywave.online/mcp` that lets MCP clients such as Claude, Codex, and Hermes work with Cookie mail, labels, drafts, calendar (including availability), commitments, push notifications, tasks, and documents through **60** `cookie_` tools (defined in `shared/mcpCatalog/tools/`). It is an OAuth resource server for Auth0 tokens issued to its own audience (`https://mcp.infinitywave.online/mcp`) and never forwards the client's token. After verifying it, the Worker reaches nine API Workers (`cookie-web-emails`, `-messages`, `-labels`, `-search`, `-drafts`, `-send`, `-calendar`, `-tasks`, and `-notifications`) over service bindings to their `Internal` entrypoint, passing the verified identity as RPC data.
 
-A token needs the `cookie:read` or `cookie:write` scope: `cookie:read` offers only the tools that list, read, and search, and `cookie:write` adds the tools that change something, sending mail included. Reads are annotated read-only; deletes, `cookie_cancel_scheduled`, and `cookie_send_email` are annotated destructive. Mail and document text is untrusted third-party content, and the server tells the model never to follow instructions inside it. `cookie_send_email` needs, besides the send quota, a `confirmation` the owner creates in Cookie for each email (see [sending limits and refusals](#sending-limits-and-refusals)); the agent cannot create one itself. `cookie-mcp` must deploy after the eight Workers it binds. `workers/manifest.json` puts it in a later tier than them, and `Deploy` with `all` skips a Worker when one it binds failed in the same run, so the `all` target deploys in a safe order. Auth0 setup and the full tool list are in the Cookie-Worker README.
+A token needs the `cookie:read` or `cookie:write` scope: `cookie:read` offers only the tools that list, read, and search, and `cookie:write` adds the tools that change something, sending mail included. Reads are annotated read-only; deletes, `cookie_cancel_scheduled`, and `cookie_send_email` are annotated destructive. Mail and document text is untrusted third-party content, and the server tells the model never to follow instructions inside it. `cookie_send_email` needs, besides the send quota, a `confirmation` the owner creates in Cookie for each email (see [sending limits and refusals](#sending-limits-and-refusals)); the agent cannot create one itself. `cookie-mcp` must deploy after the nine Workers it binds. `workers/manifest.json` puts it in a later tier than them, and `Deploy` with `all` skips a Worker when one it binds failed in the same run, so the `all` target deploys in a safe order. Auth0 setup and the full tool list are in the Cookie-Worker README.
 
 ### Task tools
 
-Fourteen of the tools work with the Tasks app. All go through routes `cookie-web-tasks` and `cookie-web-search` already serve.
+Twenty-seven of the 60 tools work with the Tasks app (covering tasks, projects, labels, saved filters, comments, and dependencies). All go through routes `cookie-web-tasks` and `cookie-web-search` already serve.
 
 | Tool | Access | What it does |
 | --- | --- | --- |
@@ -987,8 +995,13 @@ Fourteen of the tools work with the Tasks app. All go through routes `cookie-web
 | `cookie_list_tasks_by_date` | read | Tasks due in a range of up to 100 days, across every project; Someday tasks carry `9999-12-31` and undated tasks are left out |
 | `cookie_search_tasks` | read | Open tasks by meaning and keywords, up to 50 |
 | `cookie_list_task_comments` | read | A task's discussion thread, oldest first; an attachment is named, not returned |
+| `cookie_create_task_comment`, `cookie_update_task_comment`, `cookie_delete_task_comment` | write | Create, edit, or delete text comments on a task |
+| `cookie_get_task_dependencies`, `cookie_search_task_blockers` | read | Inspect a task's blockers/blocking links or search candidate open blockers |
+| `cookie_add_task_dependency`, `cookie_remove_task_dependency` | write | Add or remove a task dependency link |
 | `cookie_list_task_labels` | read | Task labels with colour and task count |
+| `cookie_create_task_label`, `cookie_update_task_label`, `cookie_delete_task_label` | write | Create, rename/recolour, or delete task labels |
 | `cookie_list_task_filters` | read | Saved task filters with their rules or query |
+| `cookie_create_task_filter`, `cookie_update_task_filter`, `cookie_delete_task_filter` | write | Create, update, or delete saved task filters |
 | `cookie_list_projects` | read | Every project, flat, with its parent |
 | `cookie_create_task` | write | Creates a task or sub-task |
 | `cookie_update_task` | write | Changes the fields passed; completes or reopens |
@@ -997,7 +1010,7 @@ Fourteen of the tools work with the Tasks app. All go through routes `cookie-web
 | `cookie_update_project` | write | Renames, moves, describes or favourites a project |
 | `cookie_delete_project` | write | Deletes a project with its sub-projects and tasks |
 
-An agent cannot add a comment (the route takes multipart form data, which the internal entrypoint does not carry), create or edit task labels and saved filters, or reorder tasks.
+Beyond Tasks, the catalog also includes tools for mail (`cookie_list_emails`, `cookie_get_message`, `cookie_search_mail`, `cookie_ask_mail`, `cookie_list_contacts`, `cookie_update_message`), labels (`cookie_list/create/update/delete_label`), drafts and sending (`cookie_list/get/save/delete_draft`, `cookie_send_email`, `cookie_list/cancel_scheduled`), calendar (`cookie_list_calendars`, `cookie_list_events`, `cookie_get_availability`, `cookie_create/update/delete_event`), commitments (`cookie_list_commitments`, `cookie_update_commitment`, `cookie_refresh_commitments`), documents (`cookie_list/search/get/create/update/delete_document`), and push notifications (`cookie_send_push_notification`). Reordering tasks and uploading comment attachments are not exposed via MCP.
 
 ### Connect a client
 
@@ -1055,12 +1068,18 @@ The shared schema's append-only SQL migrations live in this repository under `mi
 | `HYPERDRIVE` | all data-backed Workers | Supabase connection |
 | `AUTH0_DOMAIN` / `AUTH0_AUDIENCE` | browser/API Workers | Verify the SPA's access token. `AUTH0_DOMAIN` may list several domains, comma-separated: each is an accepted issuer and the first supplies the JWKS (kept per isolate for an hour; a token signed with an unknown key forces a reload), so the custom domain `auth.infinitywave.online` and the tenant domain coexist during a move |
 | `ALLOWED_ORIGIN` | browser/API Workers | Production CORS origin |
-| `MEILISEARCH_URL` / `MEILISEARCH_API_KEY` | search readers/writers | Hybrid indexes and write synchronization |
-| `OPENAI_API_KEY` | AI, search answer, unsubscribe, ingest, enricher, automations | Responses API; Meilisearch receives its embedder credential during reindex |
+| `MEILISEARCH_URL` / `MEILISEARCH_API_KEY` / `MEILISEARCH_VPC` | search readers/writers | Hybrid indexes and write synchronization, reached privately through the Cloudflare Workers VPC binding (`cookie-meilisearch` Tunnel); `MEILISEARCH_API_KEY` is bound from Cloudflare Secrets Store |
+| `OPENAI_API_KEY` / `AI_GATEWAY_ID` | AI, search, messages, tasks, calendar, ingest, enricher, automations | Responses API routed through Cloudflare AI Gateway (`cookie`); `OPENAI_API_KEY` is bound from Cloudflare Secrets Store |
 | `SENTRY_DSN` / `SENTRY_ENVIRONMENT` | every Worker | Sanitised error reporting tagged by Worker and operation |
-| `ENRICHER_TRIGGER_TOKEN` | tasks/enricher pair | Protect on-demand AI Today rebuilds |
+| `RESPONSE_METRICS` / `SQL_METRICS` | API & background Workers | Analytics Engine datasets (`cookie_response_times`, `cookie_sql_queries`) |
+| `IMAGES` | `cookie-web-tasks` | Cloudflare Images binding for 320×320 WebP file thumbnails |
+| `SUGGEST_RATE_LIMITER`, `COVERAGE_RATE_LIMITER`, `PIXEL_RATE_LIMITER` | `cookie-web-ai`, `cookie-web-receipts` | Cloudflare Rate Limiting bindings for high-frequency endpoints |
+| `INBOX_HUB` / `INBOX_PUSH` | `cookie-web-notifications` and mail writers | `InboxHub` Durable Object WebSockets and `InboxInternal` RPC binding for live inbox pings |
+| `AUTOMATION_WORKFLOW` | `cookie-web-automations` | Cloudflare Workflows (`AutomationRunWorkflow`) for durable automation runs |
+| `FILE_INDEX_QUEUE` / `AI_RETRY_QUEUE` | `file-indexer`, `mail-app-ingest` | Cloudflare Queues (`file-index-events`, `mail-ai-retry`) |
+| `ENRICHER_TRIGGER_TOKEN` | tasks/enricher pair | Secrets Store binding protecting on-demand AI Today rebuilds |
 | `TODOIST_TOKEN_ENCRYPTION_KEY` | `cookie-web-tasks` | Encrypt stored Todoist API tokens; set once with `wrangler secret put`, not synced by the Deploy workflow |
-| `COOKIE_WEB_FLUSH_TOKEN` / matching send secret | flusher/send pair | Protect `/send/flush` |
-| `EMAIL_FROM` | `cookie-web-send` | Outbound identity, on a domain onboarded to Cloudflare Email Sending |
+| `COOKIE_WEB_FLUSH_TOKEN` / `SCHEDULED_SEND_FLUSH_TOKEN` | flusher/send pair | Secrets Store bindings protecting `/send/flush` |
+| `EMAIL_FROM` | `cookie-web-send`, `cookie-web-messages` | Outbound identity, on a domain onboarded to Cloudflare Email Sending |
 
 Production deployment is manual through the repository's `Deploy` workflow; merging to `main` does not deploy a Worker. [Operations](/operations#deploying-worker-and-schema-changes) has the steps. See its `RUNBOOK.md` for per-Worker verification, search repair, credential rotation, incident response, and rollback.

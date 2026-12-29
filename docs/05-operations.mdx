@@ -9,7 +9,7 @@ Each repository owns its validation and deployment surface. Cookie-Web and Cooki
 
 | Repository | Automated checks | Deployment |
 | --- | --- | --- |
-| Cookie-Web | Dependency audit, format, Oxlint/ESLint, knip, unit tests with coverage, production build, Chromium and Firefox Playwright | Vercel deploys pushes to `main` |
+| Cookie-Web | Dependency audit, format, Oxlint/ESLint, knip, unit tests with coverage, production build, Chromium Playwright | After `Checks` and `E2E` pass on `main`, the `deploy` job triggers Cloudflare Workers Builds to build and publish `cookie-web` (Workers Static Assets) |
 | Cookie-Worker | Dependency audit, format, lint, knip, generated-type check, repository typecheck, the test suite with every migration applied to a fresh PostgreSQL, `dry-run --all` | Merging does not deploy. The manual `Deploy` workflow deploys every Worker in `workers/manifest.json` (the default, `all`) or one selected Worker. `Migrate Database` (`migrate.yml`) applies pending migrations after `Lint and Test` passes on `main` |
 | Cookie-iOS | SwiftLint, XcodeGen project generation and the unit-test bundle on an iPhone Simulator | Main runs archive/sign and upload to TestFlight after lint and native tests pass |
 | Cookie-Desktop | Dependency audit, format, ESLint, unit tests, and an Electron smoke test | Every push to `main` builds `Cookie.app` for Apple Silicon and Intel and publishes both on a GitHub release |
@@ -174,18 +174,23 @@ The API keys used for runtime Responses calls and the reindex embedder may there
 
 ## Secrets and bindings
 
-Worker secrets are synchronized only to the capsules that need them. Common examples are `SENTRY_DSN`, `OPENAI_API_KEY` and `MEILISEARCH_API_KEY`; `EMAIL_FROM` for `cookie-web-send` is retained as a Cloudflare secret once set. Mail goes out through that Worker's `EMAIL` binding to Cloudflare Email Sending, which needs no key; the `EMAIL_FROM` domain must be onboarded there.
+Shared Worker secrets (`OPENAI_API_KEY`, `MEILISEARCH_API_KEY`, `ENRICHER_TRIGGER_TOKEN`, `COOKIE_WEB_FLUSH_TOKEN`, `SCHEDULED_SEND_FLUSH_TOKEN`, `HTTP_TRIGGER_TOKEN`) are bound from **Cloudflare Secrets Store** (`secrets_store_secrets`). Per-Worker secrets synced by `Deploy` (such as `SENTRY_DSN` and `MEILISEARCH_CHAT_API_KEY`) are listed under `secrets` in `workers/manifest.json`; unsynced secrets set once with `wrangler secret put` (such as `EMAIL_FROM`, `TODOIST_TOKEN_ENCRYPTION_KEY`, `NTFY_TOKEN_ENCRYPTION_KEY`, `MCP_TOKEN_ENCRYPTION_KEY`, `GOOGLE_*`, `CLOUDFLARE_EMAIL_ROUTING_TOKEN`, `BLOG_GITHUB_TOKEN`) live under `unsyncedSecrets`. Mail goes out through `cookie-web-send`'s `EMAIL` binding to Cloudflare Email Sending, which needs no key; the `EMAIL_FROM` domain must be onboarded there.
 
-Two cross-Worker pairs must agree:
+Workers that talk to Meilisearch (`cookie-web`, `cookie-web-messages`, `cookie-web-search`, `cookie-web-send`, `cookie-web-tasks`, `mail-app-ingest`) reach it privately over the Cloudflare Workers VPC binding `MEILISEARCH_VPC` through the `cookie-meilisearch` Tunnel. Workers calling OpenAI route requests through Cloudflare AI Gateway (`AI_GATEWAY_ID = "cookie"`).
 
-- `cookie-web-tasks` → `data-enricher`: service binding plus matching trigger token.
+Internal Worker-to-Worker service bindings stay on Cloudflare's network:
+
+- `cookie-web` → the eleven checked `cookie-web-*` Workers (all except `cookie-web-automations`) and `cookie-mcp` for `/api/health`.
+- `cookie-web-tasks` → `data-enricher`: `ENRICHER` service binding plus matching trigger token.
 - `scheduled-send-flusher` → `cookie-web-send`: `SEND` service binding plus matching flush bearer secret.
+- `mail-app-ingest`, `cookie-web-emails`, `cookie-web-labels`, `cookie-web-messages`, and `cookie-web-send` → `cookie-web-notifications`: `INBOX_PUSH` (`InboxInternal` entrypoint) for content-free WebSocket inbox pings.
+- `cookie-mcp` and `cookie-web-automations` → nine API Workers (`cookie-web-emails`, `-messages`, `-labels`, `-search`, `-drafts`, `-send`, `-calendar`, `-tasks`, and `-notifications`) via their `Internal` entrypoints.
 
-Every Worker that stores or reads files binds the private R2 bucket `cookie-files` as `FILES`; see [Stored files](/components/cookie-worker#stored-files). Create it once with `wrangler r2 bucket create cookie-files`; the bucket is never made public, and bytes are served only through Worker routes that check ownership.
+Every Worker that stores or reads files binds the private R2 bucket `cookie-files` as `FILES`; see [Stored files](/components/cookie-worker#stored-files). Create it once with `wrangler r2 bucket create cookie-files`; the bucket is never made public, and bytes are served only through Worker routes that check ownership. `cookie-web-tasks` also binds Cloudflare Images (`IMAGES`) for server-side 320×320 WebP file thumbnails.
 
 `cookie-web-tasks` also binds `cookie-files-backup` as `BACKUP_FILES` and copies every file there each hour. The bucket has a 30-day lock rule; the Cookie-Worker README has the setup commands and its RUNBOOK the restore steps. Watch the `file_backup` log: a jump in `only_in_backup` means files were lost, and `failed` or `differing` should stay at zero.
 
-Vercel holds Cookie-Web's browser build settings and the `DATABASE_URL` used by the `/api/health` check. The browser sends mail and uploads composer attachments to `cookie-web-send` directly, so Vercel needs no send, file storage or delivery settings. Render holds Cookie-Agents' API key, Gmail OAuth credentials, optional Todoist token, and managed-database configuration. GitHub Pages needs no runtime Cookie data secrets.
+`cookie-web` holds its Vite/Sentry build variables and `SENTRY_AUTH_TOKEN` in Cloudflare Workers Builds (**Settings > Build**), while its runtime Worker binds `ASSETS`, `HYPERDRIVE`, `MEILISEARCH_VPC`, and the API Worker service bindings so `/api/health` needs no `DATABASE_URL` secret. `vercel.json` remains in Cookie-Web only as a rollback path. Render holds Cookie-Agents' API key, Gmail OAuth credentials, optional Todoist token, and managed-database configuration. GitHub Pages needs no runtime Cookie data secrets.
 
 ## Local-development safety
 
