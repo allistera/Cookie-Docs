@@ -78,7 +78,6 @@ Cookie receives mail sent to any address at your domain, and records which addre
 | **Rule Backfill**            | Apply a rule to mail already in the mailbox, after a preview. Rules act only on new arrivals today.                                                        |
 | **Inbox Pause Everywhere**   | Keep the pause with the account so it also holds ntfy alerts and other browsers, and let it follow a schedule such as weekday evenings.                    |
 | **Capture by Email**         | Forward or send mail to a `tasks@` or `notes@` address at your domain to create a task or a document. Only mail from your own addresses would be accepted. |
-| **Follow Sites in The Feed** | Add RSS feeds, so blogs without a newsletter appear in The Feed beside the day's newsletters.                                                              |
 
 ### Attachment Comparison proposal
 
@@ -220,15 +219,11 @@ Cookie's AI features are switched on and off in different places, and two of the
 ## 📱 Smaller quality-of-life features
 
 - Copy a permanent link to any Cookie item.
-- Pin favourite searches to the sidebar.
 - Use a global keyboard shortcut for quick capture on desktop.
 - Add iOS Home Screen widgets for today's tasks and the next meeting.
-- Offer notification actions for Done, Snooze and Reply.
 - Show recently viewed items across all apps.
 - Reopen the last closed email or document with a keyboard shortcut.
 - Create notification profiles for work, personal time and holidays.
-- Offer custom accent colours and additional themes.
-- Provide a unified recycle bin with restore options.
 - Collapse quoted replies and signatures in a conversation.
 - View an email's original source and headers, and download it as an `.eml` file.
 - Print an email or a conversation, or save it as a PDF.
