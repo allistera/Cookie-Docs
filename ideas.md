@@ -69,15 +69,15 @@ Cookie receives mail sent to any address at your domain, and records which addre
 
 ## 📧 Email improvements
 
-| Feature                      | What it would do                                                                                                                                           |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Attachment Comparison**    | Compare two versions of an attached document and highlight changes. [Proposal](#attachment-comparison-proposal) below.                                     |
-| **Sender Cleanup**           | Show senders you routinely ignore and offer bulk archive, unsubscribe or notification controls.                                                            |
-| **Send-as Addresses**        | Send and reply from your other addresses, each with its own signature, and answer invitations sent to them. Cookie sends as one address today.             |
-| **Mail History Import**      | Bring in older mail from Gmail or an mbox file, so search, the assistant, Commitments and Paper Trail cover mail from before Cookie.                       |
-| **Rule Backfill**            | Apply a rule to mail already in the mailbox, after a preview. Rules act only on new arrivals today.                                                        |
-| **Inbox Pause Everywhere**   | Keep the pause with the account so it also holds ntfy alerts and other browsers, and let it follow a schedule such as weekday evenings.                    |
-| **Capture by Email**         | Forward or send mail to a `tasks@` or `notes@` address at your domain to create a task or a document. Only mail from your own addresses would be accepted. |
+| Feature                    | What it would do                                                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Attachment Comparison**  | Compare two versions of an attached document and highlight changes. [Proposal](#attachment-comparison-proposal) below.                                     |
+| **Sender Cleanup**         | Show senders you routinely ignore and offer bulk archive, unsubscribe or notification controls.                                                            |
+| **Send-as Addresses**      | Send and reply from your other addresses, each with its own signature, and answer invitations sent to them. Cookie sends as one address today.             |
+| **Mail History Import**    | Bring in older mail from Gmail or an mbox file, so search, the assistant, Commitments and Paper Trail cover mail from before Cookie.                       |
+| **Rule Backfill**          | Apply a rule to mail already in the mailbox, after a preview. Rules act only on new arrivals today.                                                        |
+| **Inbox Pause Everywhere** | Keep the pause with the account so it also holds ntfy alerts and other browsers, and let it follow a schedule such as weekday evenings.                    |
+| **Capture by Email**       | Forward or send mail to a `tasks@` or `notes@` address at your domain to create a task or a document. Only mail from your own addresses would be accepted. |
 
 ### Attachment Comparison proposal
 
