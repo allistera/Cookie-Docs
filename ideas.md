@@ -126,18 +126,6 @@ Cookie could notice useful patterns without requiring a manually configured auto
 
 Every suggestion should be dismissible, with a **Don't suggest this again** option.
 
-### 11. Natural-language command bar
-
-Expand the existing command palette to support actions described in plain English.
-
-- `Move tomorrow's unfinished tasks to Friday`
-- `Find all invoices over £100 from last month`
-- `Create a document summarising this conversation`
-- `Block out two hours next week to work on Cookie`
-- `Show me everything related to my car insurance`
-
-Show a preview before performing changes.
-
 ### 12. Cookie Assistant that can act
 
 The assistant answers questions about mail, documents, tasks and calendar events. It cannot change anything, and a conversation is lost when the tab reloads. Automations already give a model Cookie's tools, so the chat could use the same ones.
