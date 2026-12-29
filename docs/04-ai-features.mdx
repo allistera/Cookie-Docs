@@ -18,6 +18,7 @@ Cookie's AI features are deliberately narrow: each one assists a specific, famil
 | Meeting Follow-through on a document | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API, low reasoning |
 | Document chat and editing | `cookie-web-ai` (Cookie-Worker) | GPT-6.1 Sol via OpenAI Responses API |
 | Reading-view summaries | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API |
+| Natural-language command bar (`POST /command-plan`) | `cookie-web-ai` (Cookie-Worker) | OpenAI Responses API |
 | Natural-language calendar drafts | `cookie-web-calendar` (Cookie-Worker) | OpenAI Responses API |
 | Link-only unsubscribe assistance | `cookie-web-messages` (Cookie-Worker) | OpenAI Responses API |
 | AI Today: inbox triage | `data-enricher` (Cookie-Worker) | OpenAI Responses API |
@@ -30,7 +31,7 @@ Every model is an OpenAI model called with the one `OPENAI_API_KEY` each Worker 
 | Used for | Default model | Price | Override |
 | --- | --- | --- | --- |
 | Mail classification on arrival | `gpt-6-luna` | 0.10 / 0.50 | `AI_MODEL` on `mail-app-ingest` |
-| Compose, summaries, new documents, rule drafts | `gpt-6-luna` | 0.10 / 0.50 | `OPENAI_COMPOSE_MODEL`, `OPENAI_SUMMARY_MODEL`, `OPENAI_DOCUMENT_MODEL` |
+| Compose, summaries, new documents, rule drafts, command bar plans | `gpt-6-luna` | 0.10 / 0.50 | `OPENAI_COMPOSE_MODEL`, `OPENAI_SUMMARY_MODEL`, `OPENAI_DOCUMENT_MODEL` |
 | Writing suggestions in the composer | `gpt-6-luna`, no reasoning pass | 0.10 / 0.50 | `OPENAI_COMPOSE_MODEL` |
 | Reply Coverage | `gpt-6-luna`, no reasoning pass | 0.10 / 0.50 | `OPENAI_COMPOSE_MODEL` |
 | Meeting Follow-through | `gpt-6-luna`, low reasoning | 0.10 / 0.50 | `OPENAI_FOLLOW_THROUGH_MODEL` |
@@ -171,6 +172,16 @@ The resulting summary is saved to the selected message's `message_ai.summary` fi
 :::note
 Generation never calls the mail provider. The user must explicitly review, edit, and send the draft through the normal send path — in both Cookie-Web and Cookie-iOS.
 :::
+
+## Natural-language command bar
+
+Pressing `/` opens Cookie Command, which accepts both built-in keyboard commands and plain-English instructions (for example: *"Move tomorrow's unfinished tasks to Friday"*, *"Find all invoices over £100 from last month"*, *"Create a document summarising this conversation"*, *"Block out two hours next week to work on Cookie"*, or *"Show me everything related to my car insurance"*).
+
+`POST /command-plan` on `cookie-web-ai` is strictly read-only and shares the `ai` quota scope:
+
+- **Planning and hydration.** The Worker resolves relative dates against the browser's `today` and `timeZone`, reads only rows owned by the caller (unfinished tasks, native calendars/events, allowed email threads, or Paper Trail/invoice emails), and returns a concrete preview plan without mutating the database.
+- **Preview before change.** Cookie-Web renders an inline preview inside the command palette: checkable task lists before rescheduling, matched invoice emails with extracted amounts and direct links, generated document title and block preview, proposed calendar slot with alternative free times, or scoped search queries.
+- **Owning Workers remain the writers.** Only after explicit confirmation does Cookie-Web apply the change through `cookie-web-tasks` (`PATCH /task-items` with optimistic `ifDueDate`/`ifOpen` preconditions, or `POST`/`PATCH /documents`), `cookie-web-calendar` (`POST /calendar-events`), or `/search`.
 
 ## Writing suggestions
 
