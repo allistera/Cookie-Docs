@@ -11,15 +11,21 @@ A web app installed from Chrome or Safari on macOS cannot keep its Dock badge cu
 
 - **Closing the window keeps the app running.** The red button and `Cmd+W` hide the window; clicking the Dock icon shows it again. `Cmd+Q` quits.
 - **The Dock badge follows the unread count in the background.** The page keeps running while the window is hidden, with background throttling off so it still reports itself as visible and goes on receiving mail.
+- **Menu bar item with quick add.** On macOS, a template icon in the menu bar displays the unread mail count and today's next upcoming calendar event beside it. Clicking it opens a compact popover showing the unread count, next event, and a quick-add form for creating a task (Inbox or Due today) or a note without switching away from what you are doing.
 - **New mail raises a notification.** A rise in the unread count while the window is hidden or unfocused shows a native notification with the unread total; clicking it opens the window.
 
 ## Layout
 
 <FileTree>
 
-- main.js — creates the window; owns hide-on-close, the Dock badge, new-mail notifications, default mail app registration, `mailto:` hand-off, permissions, and where links open
-- preload.js — supplies `navigator.setAppBadge` and `clearAppBadge` to the page, and delivers `mailto:` hand-offs to it
-- lib/policy.js — URL, `mailto:`, badge-count, new-mail, user-agent, and link-routing rules, with no Electron in them
+- main.js — creates the window and macOS menu bar tray; owns hide-on-close, the Dock badge, menu bar popover, new-mail notifications, default mail app registration, `mailto:` hand-off, permissions, and where links open
+- preload.js — supplies `navigator.setAppBadge` and `clearAppBadge` to the page, relays the next calendar event and quick-add requests, and delivers `mailto:` and notification actions to it
+- menubar.html — the macOS menu bar popover UI for status and task/note quick add
+- menubar.js — popover behaviour (theme sync, Task/Note switching, form submission, keyboard shortcuts)
+- menubar-preload.js — isolated IPC bridge for the menu bar popover
+- assets/
+  - trayTemplate.png — 18×18 monochrome macOS menu bar template icon (with `@2x` Retina asset)
+- lib/policy.js — URL, `mailto:`, badge-count, menu bar formatting, popover placement, quick-add validation, new-mail, user-agent, and link-routing rules, with no Electron in them
 - scripts/
   - build.mjs — packages and ad hoc signs `Cookie.app`, including its `mailto` URL type
   - smoke.mjs — runs the real main process against a stand-in page
@@ -32,7 +38,20 @@ A web app installed from Chrome or Safari on macOS cannot keep its Dock badge cu
 
 ## How the badge reaches the Dock
 
-Cookie-Web already calls the Web Badging API (`navigator.setAppBadge`) with the unread inbox count. Electron does not ship that API, so the preload script defines the two methods in the page and forwards each call to the main process, which sets the Dock badge. Cookie-Web therefore has no desktop-specific code. The main process accepts a badge message only from the main frame of the main window while it is on the app's own origin.
+Cookie-Web already calls the Web Badging API (`navigator.setAppBadge`) with the unread inbox count. Electron does not ship that API, so the preload script defines the two methods in the page and forwards each call to the main process, which sets the Dock badge and updates the macOS menu bar title. The main process accepts a badge message only from the main frame of the main window while it is on the app's own origin.
+
+## Mac menu bar item and quick add
+
+On macOS, `main.js` creates a native `Tray` using the monochrome template icon in `assets/trayTemplate.png` (and `assets/trayTemplate@2x.png`). Beside the icon, it shows a compact summary formatted by `lib/policy.js`:
+
+- Unread mail and an upcoming event today: `<count> · <HH:MM> <Event title>` (truncated cleanly so it stays compact)
+- Unread mail only: `<count>`
+- Upcoming event only: `<HH:MM> <Event title>`
+- Neither: icon only
+
+When running inside Cookie-Desktop, Cookie-Web lazily mounts `DesktopMenuBarBridge.vue`, which watches today's shared calendar feed (`useTodayCalendarEvents`) and reports the next timed event to `window.__cookieDesktop.setNextEvent`.
+
+Clicking the menu bar item opens a frameless popover (`menubar.html`) centred beneath the icon. It displays clickable links to **Inbox** and the next event in **Calendar**, plus a **Task / Note** switcher for quick capture. Submitting a task or note forwards the validated payload to Cookie-Web over `window.__cookieDesktop.onQuickAdd`, where `runDesktopQuickAdd` creates the task (via `useTaskItemsStore().createItem`) or note (via `useDocumentsStore().createDocument` plus a block `PATCH` when body text is included) using the user's active session, then replies over `sendQuickAddResult` with an inline **Open** link back into Cookie. Right-clicking the menu bar icon opens a compact context menu (**Open Cookie**, **Settings…**, **Quit**).
 
 ## New-mail notifications
 
