@@ -17,7 +17,6 @@ Turn Paper Trail into a personal purchase and transaction manager.
 
 Imagine opening Cookie and seeing _“Your headphones have three days left in their return window.”_
 
-
 ### 5. People — Everything about one person
 
 Open a person and see everything you have going on with them. The Contact insights drawer already keeps a company, role, LinkedIn link and private note for a sender, and lists their recent emails. A People page could add:

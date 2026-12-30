@@ -12,14 +12,14 @@
   },
   "dependencies": {
     "blume": "^2.3.2",
-    "js-yaml": "^5.6.1"
+    "js-yaml": "^5.6.2"
   },
   "devDependencies": {
     "prettier": "3.10.3"
   },
   "overrides": {
     "@astrojs/react": {
-      "@vitejs/plugin-react": "6.3.1"
+      "@vitejs/plugin-react": "6.4.0"
     },
     "@tailwindcss/typography": {
       "postcss-selector-parser": "7.2.1"
@@ -31,7 +31,7 @@
       "path-to-regexp": "6.3.0"
     },
     "glob": "14.0.9",
-    "minimatch": "11.0.28",
+    "minimatch": "11.0.31",
     "tar": "8.2.3",
     "css-what": "8.1.0",
     "domutils": "4.1.2"
